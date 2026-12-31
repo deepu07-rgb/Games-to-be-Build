@@ -4,3 +4,14 @@
 - Textures: Poly Haven (https://polyhaven.com), CC0. Names: blue_plaster_weathered, cobblestone_floor_01, cobblestone_floor_04, old_sandstone_02, clay_plaster, yellow_plaster_02, castle_brick_07, brown_planks_03, blue_painted_planks, brick_pavement_02, red_sandstone_wall, sandstone_brick_wall_01.
 - Libraries: three.js (MIT), Babylon.js (Apache-2.0), Planck.js (MIT), Matter.js (MIT), cannon-es (MIT), Rapier (Apache-2.0), Howler.js (MIT).
 - Not included: audio (Freesound needs a login), Mixamo characters (Adobe login), and the Quaternius Animated Men and Animated Guns packs (Google Drive quota).
+
+## games/cricket (Pavilion End)
+
+- three.js r160 (MIT).
+- Player body, face and hands: built from MakeHuman base mesh, targets and rig in github.com/makehumancommunity/mpfb2 (assets CC0). Kit, pads, gloves, helmet, bat, stumps, trophy, stands and crowd were modelled for this game.
+- Skies: Poly Haven, CC0. kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky.
+- Turf and pitch: Poly Haven, CC0. leafy_grass, sparse_grass, dry_ground_01.
+- Sounds: Freesound, all CC0. OroborosNZ 141249, 141250, 141254; GH0STY_XD 594342; ldezem 386228; rupertcole 575763; elise_admina 580301. Edited, mixed and looped.
+- Fonts: Barlow, Barlow Condensed and Rokkitt from Google Fonts (SIL Open Font License), loaded from Google.
+- Stands and crowd are rendered with Blender Cycles from `games/cricket/tools`.
+- Players, sponsors and grounds are invented. No real player, kit, sponsor or tournament logo is used.

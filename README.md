@@ -13,6 +13,7 @@ Shared, reusable building blocks for browser games. Everything here is free to u
 | `libs/howler` | Howler.js 2.2 (audio) | MIT |
 | `models/quaternius` | 1,545 low-poly GLB models in 33 packs (characters, weapons, buildings, props, nature, vehicles) | CC0 |
 | `textures/` | Poly Haven PBR textures at 1K (diff, nor, rough, ao JPGs) | CC0 |
-| `games/` | The current Neel Gali build | project code |
+| `games/neel-gali.*` | The current Neel Gali build | project code |
+| `games/cricket` | Pavilion End, a cricket game: T20, one-day and Test matches, tournaments, team editor | project code, see `games/cricket/README.md` |
 
 See `CREDITS.md` for sources. Quaternius models are listed pack by pack in `models/quaternius/LICENSES.md`.
