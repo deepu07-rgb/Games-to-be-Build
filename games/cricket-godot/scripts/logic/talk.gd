@@ -5,7 +5,7 @@ static var last = {}
 
 static func pick(k, L = null):
 	var i = floori(randf() * L.size())
-	if L.size() > 1 and i == last[k]:
+	if L.size() > 1 and i == last.get(k):
 		i = (i + 1) % L.size()
 	last[k] = i
 	return L[i]

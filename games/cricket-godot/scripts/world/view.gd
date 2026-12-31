@@ -61,6 +61,8 @@ var _hits := []                      ## times the stumps were hit, for replays
 var _track = null
 var _ft := PackedFloat32Array()
 var _good := 0
+var too_slow := false               ## even the lowest resolution is not smooth: the app may lower the detail
+var _venue_args := []
 var _res := 1.0
 
 func _ready() -> void:
@@ -186,6 +188,7 @@ func venue(v: Dictionary, time: String, soil: String, white_ball := true) -> voi
 	if k == _venue_key:
 		return
 	_venue_key = k
+	_venue_args = [v, time, soil, white_ball]
 	stadium.build(v, time, soil, quality, white_ball)
 	var L := stadium.light
 	sun.light_color = Color(L.sun)
@@ -196,12 +199,17 @@ func venue(v: Dictionary, time: String, soil: String, white_ball := true) -> voi
 	stadium.environment.ambient_light_energy = L.env
 	stadium.environment.tonemap_exposure = L.exp
 
+## Build the ground again after a change of quality.
+func refresh() -> void:
+	if _venue_args:
+		venue.callv(_venue_args)
+
 ## Attach a new delivery to the pooled actors. A player keeps the same actor from ball to ball.
 func bind(play, cx) -> void:
 	live = play
 	var white: bool = cx.m.fmt.id == "TEST"
 	var I = play.I
-	var teams: Array = cx.teams
+	var teams: Array = cx.side
 	var ft: Dictionary = teams[I.bowl]
 	var bt: Dictionary = teams[I.bat]
 	var clash := not white and Actor.contrast(teams[0].kit.shirt, teams[1].kit.shirt) < 0.42
@@ -684,6 +692,8 @@ func governor(ms: float) -> void:
 	if m > 19.5 and _res > 0.6:
 		_res = maxf(0.6, _res - (0.16 if m > 28.0 else 0.08))
 		_good = 0
+	elif m > 21.0 and _res <= 0.6:
+		too_slow = true
 	elif m < 17.2 and _res < 1.0:
 		_good += 1
 		if _good < 6:

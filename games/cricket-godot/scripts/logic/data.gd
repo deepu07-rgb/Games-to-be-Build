@@ -364,7 +364,7 @@ static func build_teams():
 				},
 			})
 		return {
-			"id": t.id, "name": t.get("name"), "code": t.code, "rank": t.rank, "kit": t.kit, "players": players,
+			"id": t.id, "name": t.get("name"), "code": t.code, "rank": t.rank, "kit": t.kit.duplicate(), "players": players,
 			"xi": default_xi(players),
 		})
 

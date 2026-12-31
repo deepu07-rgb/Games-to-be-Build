@@ -108,6 +108,8 @@ var lazy
 var late
 var want
 var reviewed
+var lenName = null                    ## set by the match screen for the commentary
+var dropped = false
 
 func _init(cx_, o):
 	cx = cx_

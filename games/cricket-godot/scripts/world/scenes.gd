@@ -339,6 +339,15 @@ func trophy_lift(team: Dictionary, ids: Array, cap, white: bool, big := true) ->
 	_run(L, INF)
 	_hold_trophy(c, 1.0 if big else 0.8)
 
+## An ordinary win: the same party without the cup.
+func no_trophy(kit: Dictionary) -> void:
+	trophy.visible = false
+	_trophy_by.play("jumpJoy", { "blend": 0.0 })
+	_trophy_by = null
+	_list = _list.filter(func(e): return e[0] != 1.6 and e[0] != 4.6)
+	g.excite(1.0, 12.0)
+	g.fx.confetti(kit)
+
 ## Player of the match or series, alone with a smaller trophy.
 func star(team: Dictionary, pid, white: bool) -> void:
 	var a := lineup(team, [pid], white, 0.0)[0]
