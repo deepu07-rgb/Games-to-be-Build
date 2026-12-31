@@ -128,9 +128,13 @@ func wait_for_ground(msg: String) -> void:
 	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	layer.add_child(c)
 	_cover = c
+	var steady: bool = get_meta("steady", false)
+	get_tree().root.disable_3d = true # nothing to see yet, so leave the time to the loading
 	var t0 := Time.get_ticks_msec()
 	while view.stadium.loading() and Time.get_ticks_msec() - t0 < 20000:
 		await get_tree().process_frame
+	if not steady:
+		get_tree().root.disable_3d = false
 	for i in 2:
 		await get_tree().process_frame
 	if _cover == c:

@@ -5,7 +5,7 @@
 - Libraries: three.js (MIT), Babylon.js (Apache-2.0), Planck.js (MIT), Matter.js (MIT), cannon-es (MIT), Rapier (Apache-2.0), Howler.js (MIT).
 - Not included: audio (Freesound needs a login), Mixamo characters (Adobe login), and the Quaternius Animated Men and Animated Guns packs (Google Drive quota).
 
-## games/cricket (Pavilion End)
+## games/cricket and games/cricket-godot (Pavilion End)
 
 - three.js r160 (MIT).
 - Player body, face and hands: built from MakeHuman base mesh, targets and rig in github.com/makehumancommunity/mpfb2 (assets CC0). Kit, pads, gloves, helmet, bat, stumps, trophy, stands and crowd were modelled for this game.
