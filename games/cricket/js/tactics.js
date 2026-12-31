@@ -105,6 +105,6 @@ export function planShot(cx, path, spec, field, rand, dif = {}) {
   if (best && (rand() < atk || fh || (!threat && good > .75 && rand() < (T ? .22 : .5)))) sel = { mode: best.mode, aim: best.dir + (best.mode === 'loft' ? gauss(rand) * 38 * (1.25 - B.bat / 100) : 0), pw: best.mode === 'ground' ? soft : 1 }; else if (!hit && outsideOff && rand() < (T ? .88 : .35) * (1.1 - a)) return { leave: true }; else sel = { mode: 'block', aim: 0 };
   const adv = spin && sel.mode === 'loft' && rand() < .22 && y < .8 ? 1.05 : 0;
   // timing error in units of the perfect window; the better side of the duel narrows it
-  const edge = (b - w + 2) / 100, sg = (sel.mode === 'loft' ? 1.10 : sel.mode === 'block' ? .92 : 1.04) * Math.exp(-1.15 * edge) * (T ? 1.05 : m.fmt.id === 'ODI' ? 1.16 : 1.0) * (dif.s || 1) * (spec.bouncer ? 1.12 : 1) * (spec.d.id === 'slow' || spec.d.id === 'other' ? 1.10 : 1) * (W.skills.includes('Mystery') ? 1.05 : 1); return { ...sel, adv, err: gauss(rand) * sg + (spec.d.id === 'slow' ? -.35 * rand() : 0) };
+  const edge = (b - w + 2) / 100, sg = (sel.mode === 'loft' ? 1.10 : sel.mode === 'block' ? .92 : 1.04) * Math.exp(-1.15 * edge) * (T ? .98 : m.fmt.id === 'ODI' ? 1.08 : .95) * (dif.s || 1) * (spec.bouncer ? 1.12 : 1) * (spec.d.id === 'slow' || spec.d.id === 'other' ? 1.10 : 1) * (W.skills.includes('Mystery') ? 1.05 : 1); return { ...sel, adv, err: gauss(rand) * sg + (spec.d.id === 'slow' ? -.35 * rand() : 0) };
 }
 export { atZ };

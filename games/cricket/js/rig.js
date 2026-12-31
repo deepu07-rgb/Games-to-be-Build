@@ -26,7 +26,7 @@ function basisQ(out, prim, sec) { // orthonormal basis with x=prim, z=prim×sec
 export class PlayerModel {
   static async load(base) {
     const m = new PlayerModel();
-    const buf = await (await fetch(base + 'player.glb')).arrayBuffer();
+    const buf = Uint8Array.from(atob((await (await fetch(base + 'player.json')).json()).glb), c => c.charCodeAt(0)).buffer;
     const dv = new DataView(buf), jl = dv.getUint32(12, true);
     const js = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
     const bin = 20 + jl + 8;

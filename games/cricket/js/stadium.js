@@ -7,7 +7,7 @@ const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.widt
 const ctex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const LIGHTS = { // sun, a little fill from the sky, fog colour, exposure, and how bright the photographed sky and rendered stands are
   day: { sun: '#fff1da', sunI: 4.4, pos: [-38, 62, -34], hemi: ['#cfe2ff', '#5d7a43', .12], fog: '#c3d3e2', exp: 1.55, night: 0, env: 1.15, sky: 'sky_day', skyI: .80, gain: 1.12 },
-  dusk: { sun: '#ffb47a', sunI: 3.1, pos: [-62, 24, 30], hemi: ['#c9b9d6', '#5f6b3e', .22], fog: '#a99aa8', exp: 1.45, night: .55, env: 1.05, sky: 'sky_dusk', skyI: .75, gain: 1.0 },
+  dusk: { sun: '#ffb47a', sunI: 4.0, pos: [-62, 24, 30], hemi: ['#c9b9d6', '#5f6b3e', 0.37], fog: '#a99aa8', exp: 1.45, night: .55, env: 1.37, sky: 'sky_dusk', skyI: .75, gain: 1.0 },
   night: { sun: '#f1f5ff', sunI: 4.2, pos: [-34, 58, 30], hemi: ['#aebfe2', '#4a5f3a', .30], fog: '#141b28', exp: 1.32, night: 1, env: 1.0, sky: null, skyI: 1, gain: 1.0 }
 };
 // fictional sponsors only

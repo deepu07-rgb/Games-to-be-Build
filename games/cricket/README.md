@@ -30,7 +30,7 @@ Then open http://localhost:8000.
 - `js/physics.js`, `js/play.js`, `js/tactics.js`, `js/sim.js`: ball flight and bounce, one delivery, computer decisions, fast simulation.
 - `js/rig.js`, `js/anims.js`, `js/stadium.js`, `js/post.js`, `js/game.js`: players, movement, ground, picture processing, cameras.
 - `js/match.js`, `js/app.js`, `js/ui.js`, `js/talk.js`, `js/audio.js`: match flow, menus, scorecards, commentary, sound.
-- `tools/`: Blender scripts that build the player model and render the stands.
+- `tools/`: Blender scripts that build the player model and render the stands. `pack_player.py` turns `player.glb` into `assets/player.json`.
 
 ## Tests
 

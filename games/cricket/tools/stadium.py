@@ -2,7 +2,7 @@
 import sys, json, struct, math, time, numpy as np, bpy
 from PIL import Image, ImageDraw, ImageFont
 import os
-S=os.environ.get('WORK','work/'); GLB=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets','player.glb')
+S=os.environ.get('WORK','work/'); GLB=os.path.join(os.path.dirname(os.path.abspath(__file__)),'player.glb')
 design,tm,mood,out=sys.argv[1:5]; WID=int(sys.argv[5]); SPP=int(sys.argv[6]); X0=float(sys.argv[7]) if len(sys.argv)>7 else 0; X1=float(sys.argv[8]) if len(sys.argv)>8 else 1
 T0=time.time(); rng=np.random.default_rng(5); TAU=2*math.pi
 def log(*a): print(f'[{time.time()-T0:.0f}s]',*a,flush=True)
