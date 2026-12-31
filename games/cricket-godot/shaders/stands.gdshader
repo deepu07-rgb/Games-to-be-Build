@@ -11,6 +11,7 @@ uniform float cheer = 0.;
 uniform float gain = 1.;
 uniform float night = 0.;
 uniform float turn = 0.;
+uniform float suites = 0.; // the bowl has a row of glass boxes, lit differently in the two pictures: always take them from one
 varying float u;
 varying vec3 w;
 
@@ -28,7 +29,9 @@ void fragment() {
 		vec2 id = floor(vec2(q.x * 2100., q.y * 92.));
 		float r = h(id), e = clamp(cheer, 0., 1.);
 		float on = smoothstep(-.04, .04, e * 1.12 - r * .96 - .06 + sin(time * (.7 + r * 1.1) + r * 40.) * .10 * (.2 + e));
-		float bob = sin(time * (5. + 2. * h(id.yx)) + r * 30.) * .0011 * e;
+		float box = suites * step(.279, q.y) * step(q.y, .331);
+		on = mix(on, 1., box);
+		float bob = sin(time * (5. + 2. * h(id.yx)) + r * 30.) * .0011 * e * (1. - box);
 		a = mix(a, textureGrad(loud, t - vec2(0., bob * step(.02, on)), gx, gy), on);
 	}
 	vec3 k = a.rgb / max(a.a, .02) * gain * 1.5;

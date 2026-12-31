@@ -363,12 +363,16 @@ func _catch_up() -> void:
 		await app.get_tree().process_frame
 	app.save_tour()
 
+var working := false
 func _busy(text: String, job: Callable) -> void:
+	working = true
+	app.get_viewport().gui_release_focus() # so Enter cannot press the same button again
 	var w := UI.sheet(app.root, text, UI.note("One moment…"))
 	await app.get_tree().process_frame
 	await app.get_tree().process_frame
 	await job.call()
 	w.queue_free()
+	working = false
 
 func _score(x: Dictionary, id: String) -> String:
 	var L := []

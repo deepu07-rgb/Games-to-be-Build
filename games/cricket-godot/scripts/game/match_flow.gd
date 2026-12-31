@@ -693,13 +693,21 @@ func _umpire() -> Actor:
 			return q
 	return g.umpires[0]
 
+## Close on the umpire, with nobody standing in the way.
+func _see_umpire() -> void:
+	var u := _umpire()
+	g.show_actors()
+	g.hide_actors(func(a): return a != u and Vector2(a.x - u.x, a.z - u.z).length() < 6.0)
+	g.cut("close", { "a": u, "ang": 0.1, "r": 3.4, "y": 1.6, "f": 32.0, "dn": 0.25 })
+
 func _signal(act: String, t := 1.05) -> void:
 	if not cfg.scenes:
 		return
-	g.cut("close", { "a": _umpire(), "ang": 0.1, "r": 3.4, "y": 1.6, "f": 32.0, "dn": 0.25 })
+	_see_umpire()
 	play.U.act = act
 	play.U.n += 1
 	await sleep(t)
+	g.show_actors()
 
 # ------------------------------------------------------------ decision reviews
 func _review():
@@ -708,7 +716,7 @@ func _review():
 	var given: bool = p.wk != null
 	var lbw: bool = v.kind == "lbw"
 	busy = true
-	g.cut("close", { "a": _umpire(), "ang": 0.12, "r": 3.1, "y": 1.62, "f": 30.0, "dn": 0.2 })
+	_see_umpire()
 	await sleep(0.45)
 	if given:
 		p.U.act = "uOut"
@@ -728,6 +736,7 @@ func _review():
 		else:
 			go = randf() < (0.72 if v.out != given else 0.16 if lbw else 0.10)
 	if not go:
+		g.show_actors()
 		busy = false
 		return p.res
 	say("%s review" % cx.side[side].name, 2)
@@ -780,6 +789,7 @@ func _third_umpire(p: Play, v: Dictionary, given: bool, lbw: bool, side: int) ->
 	_fx = func(dt):
 		k[0] += dt / 3.6
 		wave.queue_redraw()
+	g.show_actors()
 	var at: float = tr + JS.nz(v.at.get("t"), 0.5) / float(p.fk)
 	await _replay_at(at - 0.32, at + 0.22, 0.14, { "p": Vector3(p.h * -2.6, 1.1, 6.9), "l": Vector3(v.at.x, 0.75, 8.6), "f": 26.0 })
 	_fx = Callable()
@@ -820,7 +830,7 @@ func _third_umpire(p: Play, v: Dictionary, given: bool, lbw: bool, side: int) ->
 	g.show_actors()
 	frozen = false
 	g.no_ball = false
-	g.cut("close", { "a": _umpire(), "ang": 0.12, "r": 3.1, "y": 1.62, "f": 30.0, "dn": 0.2 })
+	_see_umpire()
 	p.U.act = "uOut" if out else "umpStand"
 	p.U.n += 1
 	say("The decision is out" if out else "Umpire’s call. Not out, and the review is kept" if uc else "The decision is not out", 2)
@@ -829,6 +839,7 @@ func _third_umpire(p: Play, v: Dictionary, given: bool, lbw: bool, side: int) ->
 		snd.wicket(user[p.I.bowl])
 	await sleep(1.9)
 	p.done = false
+	g.show_actors()
 	p.settle_review(out)
 	box.queue_free()
 
@@ -1161,11 +1172,15 @@ func skip_menu() -> void:
 func request_sim(v: String) -> void:
 	_sim = v
 	if play and not play.done and play.phase in ["ready", "runup"] and _ball:
-		_ball.finish(null)
 		play = null
+		_ball.finish(null) # the match carries on from here at once, so nothing may be changed after it
+		return
 	skip()
 
 func _simulate() -> void:
+	await get_tree().process_frame
+	if over or _sim == null:
+		return
 	var k: String = _sim
 	_sim = null
 	var inn: int = m.cur

@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	else:
 		view.step(dt)
 	sound.excite(view.stadium.cheer)
-	if _cover == null:
+	if _cover == null and not get_meta("steady", false):
 		view.governor(delta * 1000.0)
 	if view.too_slow:
 		view.too_slow = false

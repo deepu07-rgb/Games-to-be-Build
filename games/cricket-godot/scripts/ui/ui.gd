@@ -144,6 +144,8 @@ static func theme() -> Theme:
 
 static func _tinted(t: Texture2D, c: Color) -> Texture2D:
 	var img := t.get_image()
+	if img.is_empty(): # no pictures when run without a screen
+		return t
 	for y in img.get_height():
 		for x in img.get_width():
 			img.set_pixel(x, y, Color(c, img.get_pixel(x, y).a))

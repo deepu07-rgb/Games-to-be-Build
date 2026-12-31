@@ -52,7 +52,7 @@ func _ready() -> void:
 	_put(speed, PRESET_TOP_RIGHT, Vector2(-14, 66))
 	flash_box.add_theme_constant_override("separation", -8)
 	flash_box.mouse_filter = MOUSE_FILTER_IGNORE
-	_put(flash_box, PRESET_CENTER, Vector2(0, -90))
+	_put(flash_box, PRESET_CENTER, Vector2(0, -205))
 	timing_box.mouse_filter = MOUSE_FILTER_IGNORE
 	_put(timing_box, PRESET_CENTER_BOTTOM, Vector2(0, -84))
 	radar.custom_minimum_size = Vector2(212, 212)
@@ -80,12 +80,21 @@ func _ready() -> void:
 	for c in [caption, coach, flash_box, timing_box, speed]:
 		c.modulate.a = 0.0
 
+const SPOT := {
+	PRESET_TOP_LEFT: Vector2(0, 0), PRESET_TOP_RIGHT: Vector2(1, 0), PRESET_BOTTOM_LEFT: Vector2(0, 1), PRESET_BOTTOM_RIGHT: Vector2(1, 1),
+	PRESET_CENTER_TOP: Vector2(0.5, 0), PRESET_CENTER_BOTTOM: Vector2(0.5, 1), PRESET_CENTER: Vector2(0.5, 0.5),
+}
+var _spots := {}
+
+## Things here change size all the time, so each keeps its spot (a corner or an edge) and an offset, applied every frame.
 func _put(c: Control, preset: int, at: Vector2) -> void:
 	add_child(c)
-	c.set_anchors_and_offsets_preset(preset)
-	c.position += at
-	c.grow_horizontal = GROW_DIRECTION_BEGIN if preset in [PRESET_TOP_RIGHT, PRESET_BOTTOM_RIGHT] else GROW_DIRECTION_BOTH if preset in [PRESET_CENTER_BOTTOM, PRESET_CENTER_TOP, PRESET_CENTER] else GROW_DIRECTION_END
-	c.grow_vertical = GROW_DIRECTION_BEGIN if preset in [PRESET_BOTTOM_LEFT, PRESET_BOTTOM_RIGHT, PRESET_CENTER_BOTTOM] else GROW_DIRECTION_END
+	_spots[c] = [SPOT[preset], at]
+
+func _place(c: Control) -> void:
+	var q: Array = _spots[c]
+	c.size = Vector2.ZERO # shrinks to what it holds
+	c.position = ((size - c.size) * q[0] + q[1]).round()
 
 func _text(l: Label, px: int, f: Font) -> void:
 	l.add_theme_font_override("font", f)
@@ -101,6 +110,7 @@ func _pop(c: Control, hold: float, from := 1.0) -> void:
 		_tw[c].kill()
 	var t := create_tween()
 	_tw[c] = t
+	_place(c)
 	c.pivot_offset = c.size / 2.0
 	c.scale = Vector2.ONE * from
 	c.modulate.a = 0.0
@@ -111,12 +121,10 @@ func _pop(c: Control, hold: float, from := 1.0) -> void:
 
 func say(t: String) -> void:
 	caption.text = t
-	caption.reset_size()
 	_pop(caption, 2.6)
 
 func show_speed(kph) -> void:
 	speed.text = "%d km/h" % kph
-	speed.reset_size()
 	_pop(speed, 2.2)
 
 func show_coach(t: String) -> void:
@@ -137,7 +145,6 @@ func flash(t: String, kind := "", sub := "") -> void:
 			l.add_theme_constant_override("outline_size", 14 if q[1] > 40 else 8)
 			l.add_theme_color_override("font_outline_color", Color(0.04, 0.12, 0.09, 0.92))
 			flash_box.add_child(l)
-	flash_box.reset_size()
 	_pop(flash_box, 1.35, 1.5)
 
 func timing(t: String, good: int, e = null, extra := "") -> void:
@@ -158,7 +165,6 @@ func timing(t: String, good: int, e = null, extra := "") -> void:
 	if extra:
 		parts.append(UI.label(extra, 17, Color.WHITE))
 	timing_box.add_child(UI.panel(UI.col(parts, 2), UI.box(Color(UI.GREEN, 0.92), 5, 14, 7)))
-	timing_box.reset_size()
 	_pop(timing_box, 1.1)
 
 func _draw_meter() -> void:
@@ -219,7 +225,6 @@ func score(o: Dictionary) -> void:
 	var all := UI.col([top, low], 0)
 	UI._quiet(all)
 	bug.add_child(all)
-	bug.reset_size()
 
 func dismissal(o: Dictionary) -> void:
 	end_dismissal()
@@ -233,6 +238,7 @@ func dismissal(o: Dictionary) -> void:
 
 func end_dismissal() -> void:
 	if third:
+		_spots.erase(third)
 		third.queue_free()
 		third = null
 
@@ -248,6 +254,10 @@ func bowling(p, b: Dictionary, L: Array, fields: Array, field_now) -> void:
 		c.button_group = group
 		c.button_pressed = i == b.d
 		c.focus_mode = FOCUS_NONE
+		for st in ["pressed", "hover_pressed"]: # green on green would be lost here
+			c.add_theme_stylebox_override(st, UI.box(UI.SUN, 3, 14, 8))
+		for st in ["font_pressed_color", "font_hover_pressed_color"]:
+			c.add_theme_color_override(st, UI.INK)
 		picks.append(c)
 	var round_btn := UI.btn("Round the wicket" if b.round else "Over the wicket", flow.switch_side, "SegButton")
 	round_btn.focus_mode = FOCUS_NONE
@@ -266,17 +276,17 @@ func bowling(p, b: Dictionary, L: Array, fields: Array, field_now) -> void:
 	var chips := UI.flow(picks, 4)
 	chips.custom_minimum_size.x = 640
 	panel.add_child(UI.col([UI.line([UI.label(p.W.name, 23, w, UI.num(800)), UI.label(kind[0], 17, Color("b8cec2")), UI.space(), length_label], 10), chips, row2], 8))
-	panel.reset_size()
 
 func _process(_dt: float) -> void:
+	for c in _spots:
+		if c.visible:
+			_place(c)
 	# the bowling panel sits between the map and the bowl button
 	if panel.visible:
 		var left := radar.position.x + radar.size.x + 12.0
 		var right := bowl_btn.position.x - 12.0
-		panel.position = Vector2(maxf(left, (left + right - panel.size.x) / 2.0), size.y - panel.size.y - 14.0)
-	if caption.modulate.a > 0.0:
-		var low := panel.position.y if panel.visible else size.y - 14.0
-		caption.position = Vector2((size.x - caption.size.x) / 2.0, low - caption.size.y - 10.0)
+		panel.position.x = maxf(left, (left + right - panel.size.x) / 2.0)
+		caption.position.y = panel.position.y - caption.size.y - 10.0
 	if meter.visible:
 		meter_at = clampf(meter_at, 0.0, 1.0)
 		meter.queue_redraw()

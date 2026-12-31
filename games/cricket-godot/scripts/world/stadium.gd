@@ -222,10 +222,10 @@ func _stands(quality: int) -> void:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	top_r = 100.0 * k
-	stands_mat = _shader("stands", { "gain": light.gain, "night": light.night, "turn": venue.hills * 0.131, "ready": 0.0, "ready_loud": 0.0 })
+	stands_mat = _shader("stands", { "gain": light.gain, "night": light.night, "turn": venue.hills * 0.131, "ready": 0.0, "ready_loud": 0.0, "suites": 1.0 if kind == "bowl" else 0.0 })
 	stands_mat.render_priority = -4
 	_mesh(m, stands_mat)
-	var small := quality < 2 or not ResourceLoader.exists("res://assets/stadium/st_%s_%s_calm.webp" % [kind, time_of_day])
+	var small := quality < 1 or OS.has_feature("mobile") or not ResourceLoader.exists("res://assets/stadium/st_%s_%s_calm.webp" % [kind, time_of_day])
 	var path := "res://assets/stadium/st_%s_%s_%%s%s.webp" % [kind, time_of_day, "_s" if small else ""]
 	var mat := stands_mat
 	_want(path % "calm", func(t):

@@ -129,7 +129,8 @@ func _draw() -> void:
 		_dot(to_map(a.x, a.z), 5.5 * m, UI.SUN, Color("1b2a20"))
 	if live.phase != "ready":
 		var b: Dictionary = live.ball
-		_dot(to_map(b.x, b.z), (4.6 + clampf(b.y * 0.25, 0.0, 7.0)) * m, Color("e23a3a") if test else Color.WHITE, Color.BLACK)
+		var bp := Vector2(b.x, b.z).limit_length(radius)
+		_dot(to_map(bp.x, bp.y), (4.6 + clampf(b.y * 0.25, 0.0, 7.0)) * m, Color("e23a3a") if test else Color.WHITE, Color.BLACK)
 
 func _dot(p: Vector2, r: float, a: Color, b: Color) -> void:
 	draw_circle(p, r + 1.5, b, true, -1.0, true)

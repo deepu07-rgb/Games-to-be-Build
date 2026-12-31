@@ -29,15 +29,16 @@ func _go() -> void:
 	rng.seed = int(args[3])
 	app = App.new()
 	if pics:
-		RenderingServer.render_loop_enabled = false # drawn only for the pictures; the bot needs --fixed-fps
+		root.disable_3d = true # the 3D view is drawn only for the pictures; the bot needs --fixed-fps
 	root.add_child(app)
 	while app.view.stadium.loading() or app._cover:
 		await process_frame
 	var a: Dictionary = app.teams[0]
 	var b: Dictionary = app.teams[2]
 	var time := OS.get_environment("TIME") if OS.has_environment("TIME") else "day"
-	var m = Rules.create_match({ "fmt": Data.make_format(args[0], int(args[1])), "teams": [a, b], "venue": "river", "pitch": "Balanced", "time": time, "toss": { "win": 0, "bat": true }, "first": 0, "title": "" })
+	var m = Rules.create_match({ "fmt": Data.make_format(args[0], int(args[1])), "teams": [a, b], "venue": "river", "pitch": "Balanced", "time": time, "toss": { "win": 0, "bat": true }, "first": int(OS.get_environment("FIRST")), "title": "" })
 	app.menus.close()
+	app.set_meta("steady", pics) # pictures at full resolution however slow this computer is
 	app.start_match(m, { "user": [true, false] })
 	var t0 := Time.get_ticks_msec()
 	while app.flow and frames < limit:
@@ -83,7 +84,7 @@ func _bot(f: MatchFlow) -> void:
 	if f.ub:
 		if p.phase == "ready":
 			f.aim = rng.randf_range(-150, 150) if rng.randf() < 0.5 else null
-		elif p.phase == "flight" and not p.sw and not p.passed:
+		elif p.phase == "flight" and not p.sw and not p.passed and not OS.has_environment("LEAVE"):
 			f._timing_ring(p)
 			if f._ring and f._ring.t - Play.TC - p.ft / float(p.fk) < rng.randf_range(-0.05, 0.03):
 				f.shot(["ground", "ground", "loft", "loft", "block"][rng.randi() % 5])
@@ -111,7 +112,7 @@ func _now(f: MatchFlow, name: String) -> bool:
 		"wicket": return g.scenes.active() and f.hud.third != null and g.scenes._t > 1.6
 		"replay": return g.rep != null and g.rep.t > lerpf(g.rep.t0, g.rep.t1, 0.55)
 		"fifty": return g.scenes.active() and f.hud.third == null and g.scenes._t > 1.5
-		"drs": return f.frozen and f.hud.get_child(-1).get_child(0).get_child_count() > 7
+		"drs": return f.frozen and f.hud.get_child(-1).get_child(0).get_child_count() > 5
 		"edge": return f._fx.is_valid() and not f.frozen and g.rep != null and g.rep.t > g.rep.t0 + 0.4
 		"sign": return p != null and g.mode == "close" and f.busy and not g.scenes.active() and g._ct > 0.5
 		"over": return f._dlg != null and f._dlg.find_children("*", "Button", true, false).size() > 5
@@ -122,10 +123,10 @@ func _pictures(f: MatchFlow) -> void:
 	for name in want.duplicate():
 		if _now(f, name):
 			want.erase(name)
-			RenderingServer.render_loop_enabled = true
+			root.disable_3d = false
 			for i in 4:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("%s/m_%s.png" % [args[4], name])
 			print("saved ", name)
-			RenderingServer.render_loop_enabled = false
+			root.disable_3d = true

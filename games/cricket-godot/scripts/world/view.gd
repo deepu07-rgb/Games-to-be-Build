@@ -169,7 +169,7 @@ func set_quality(q: int) -> void:
 	env.ssao_radius = 0.5
 	env.ssao_intensity = 2.2
 	env.ssao_light_affect = 0.15
-	env.glow_enabled = q > 0
+	env.glow_enabled = q > 0 and not mobile # the phone renderer has too little range: white clothes would shine
 	env.glow_intensity = 0.35
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
@@ -501,7 +501,8 @@ func _lens(first: bool) -> void:
 	sun.directional_shadow_split_1 = 0.55 if near else 0.6
 	# only the far background goes soft; the players in front always stay sharp
 	var blur := 0.075 if near else 0.0 if mode == "follow" else 0.02
-	lens.dof_blur_far_enabled = quality > 0 and blur > 0.0
+	# with smoothed edges the blur only reads depth correctly when ambient occlusion is on, so they go together
+	lens.dof_blur_far_enabled = stadium.environment.ssao_enabled and blur > 0.0
 	lens.dof_blur_far_distance = 38.0 if mode == "bat" else 56.0 if mode == "bowl" else d * 1.5 + 2.0
 	lens.dof_blur_far_transition = lens.dof_blur_far_distance * 0.8
 	lens.dof_blur_amount = blur if first else lerpf(lens.dof_blur_amount, blur, 0.1)
