@@ -141,7 +141,7 @@ vec3 kit(vec3 p,vec3 c){
 int pt=int(vPart+.5); vec3 c=uCol[pt],nm=vec3(.5,.5,1.); float gRough=.8,gSpec=1.,gMet=0.,ao=vShade.x,dist=vViewPosition.z,nDep=1.; vec2 uv0=vMapUv;
 if(pt<2){ // skin: a photograph, in this player's tone
   vec3 t=texture2D(map,uv0).rgb/.35; vec4 k=texture2D(tMask,uv0); float bd=clamp(k.b*whisk(uv0)*uBeard*1.15,0.,1.),hd=smoothstep(.1,.9,(1.-k.a)*2.);
-  c*=mix(t,vec3(dot(t,vec3(.33))),.1); c*=mix(1.04,.80,smoothstep(.12,.55,dot(uCol[0],vec3(.3,.6,.1)))); float st=ns3(vRest*vec3(900.,260.,420.)),sk=ns3(vRest*vec3(160.,60.,90.)); hd*=clamp(.66+.5*st-.35*(1.-smoothstep(.55,1.,hd)),0.,1.); c=mix(c,uHairC*(.55+.5*sk)+uCol[0]*.05,max(bd*.82,hd*.92)); float hairy=max(bd,hd),oil=smoothstep(.035,.0,abs(vRest.x))*smoothstep(1.53,1.58,vRest.y);
+  c*=mix(t,vec3(dot(t,vec3(.33))),.1); c*=mix(1.04,.80,smoothstep(.12,.55,dot(uCol[0],vec3(.3,.6,.1)))); float st=ns3(vRest*vec3(900.,260.,420.)),sk=ns3(vRest*vec3(160.,60.,90.)); hd*=clamp(.66+.5*st-.35*(1.-smoothstep(.55,1.,hd)),0.,1.); c=mix(c,uHairC*(.55+.5*sk)*mix(1.,.42,smoothstep(.08,.35,dot(uHairC,vec3(.33))))+uCol[0]*.05,max(bd*.82,hd*.92)); float hairy=max(bd,hd),oil=smoothstep(.035,.0,abs(vRest.x))*smoothstep(1.53,1.58,vRest.y);
   gRough=mix(.50-.07*oil,.80,hairy); gSpec=.9; nm.xy=k.rg; nDep=1.1*smoothstep(9.,2.,dist); }
 else if(pt==2){ c=texture2D(map,uv0+vec2(uBlue*.24740,0.)).rgb*mix(.42,.85,ao); gRough=.08; gSpec=1.2; }
 else if(pt==5){ c=uHairC*(.7+.6*ns3(vRest*vec3(500.,90.,500.))); gRough=.7; }
@@ -170,7 +170,7 @@ if(pt<2){ float nl=dot(normal,directionalLights[0].direction); reflectedLight.di
 if(pt==6||pt==8||pt==11) reflectedLight.indirectDiffuse*=1.+pow(1.-nv,3.5)*.6;
 reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao; reflectedLight.directDiffuse*=mix(1.,ao,.25); if(pt<2) reflectedLight.indirectDiffuse*=1.55; }`);
   };
-  m.customProgramCacheKey = () => 'player4';
+  m.customProgramCacheKey = () => 'player5';
   // hair, eyebrows and eyelashes: strands cut out of a photograph, in the player's hair colour
   const hm = m.userData.hair = new THREE.MeshStandardMaterial({ map: tex.bits, side: THREE.DoubleSide, roughness: .52, metalness: 0, alphaToCoverage: true });
   hm.onBeforeCompile = s => {

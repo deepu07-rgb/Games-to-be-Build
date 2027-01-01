@@ -102,7 +102,8 @@ void fragment() {
 		c *= mix(t, vec3(dot(t, vec3(.33))), .1);
 		c *= mix(1.04, .80, smoothstep(.12, .55, dot(cols[0], vec3(.3, .6, .1))));
 		vec3 hc = hair_c * .8 + cols[0] * .05;
-		c = mix(c, hc, max(bd * .82, hd * .88));
+		hd *= clamp(.66 + .5 * ns3(rest * vec3(900., 260., 420.)) - .35 * (1. - smoothstep(.55, 1., hd)), 0., 1.);
+		c = mix(c, hc * mix(1., .42, smoothstep(.08, .35, dot(hc, vec3(.33)))), max(bd * .82, hd * .92));
 		float hairy = max(bd, hd);
 		float oil = smoothstep(.035, .0, abs(rest.x)) * smoothstep(1.53, 1.58, rest.y);
 		rough = mix(.50 - .07 * oil, .80, hairy);
