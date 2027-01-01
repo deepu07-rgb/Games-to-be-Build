@@ -239,6 +239,11 @@ hp={k:proxy('hair_'+k) for k in('short01','short04')}
 HQ={'short01':quad(0,0),'short04':quad(0,.5)}
 for i,(k,q) in enumerate(hp.items()): put('hair%d'%i,q,HQ[k],'hair',rigid='head')
 for i,b in enumerate(('001','008','010')): put('brow%d'%i,proxy('eyebrows_eyebrow'+b),quad(.5+.125*(i%2),.5+.125*(i//2),.125),'hair',rigid='head')
+# more cuts: tousled, curly, down to the collar, tied back. 'tail' is what still shows under a cap or a helmet
+for i,(k,x,y) in enumerate((('short02',.5,0),('afro01',.75,0),('short03',.5,.25),('ponytail01',.75,.25))):
+    q=proxy('hair_'+k); uf=quad(x,y,.25); put('hair%d'%(i+2),q,uf,'hair',rigid='head'); log('hair',k,mods['hair%d'%(i+2)]['T'].shape,q['P'].min(0).round(3),q['P'].max(0).round(3))
+    if i>1: put('tail%d'%(i-2),q,uf,'hair',keep=lambda c,u:c[1]<EY+.012 and c[2]<HC[2]+.012,rigid='head')
+    if k=='short03': del mods['hair4'] # its fringe hangs over one eye: the collar-length cut is the full one with this at the back
 put('lashes',proxy('eyelashes_eyelashes01'),quad(.5,.75,.25),'pupil',rigid='head')
 put('eyes',proxy('eyes_low-poly'),lambda u:np.array([(768+u[0]*370)/AW,1-(1002+(1-u[1])*370)/AH]),'eyew',rigid='head')
 m=mods['eyes'] # round normals
@@ -446,6 +451,21 @@ sf=[i for i in headF if cen[i][1]>EY+np.interp(math.degrees(math.atan2(abs(cen[i
 q=patch('lo_hair',sf,lambda u:np.array([.1,.1]))
 for v in q.data.vertices: v.co=v.co+v.normal*.011
 decim(q,220); finish('lo_hair',q,part='hair')
+# beards with length: the skin of the jaw again, standing off it and hanging from the chin, covered in strands
+lp=np.array([B0[FV[i]].mean(0) for i in headF if samp(lipmask,cuv[i])>.5]); LY=lp.mean(0)[1]; LZ=lp.mean(0)[2]
+for nb,(thick_,drop) in enumerate(((.011,.018),(.019,.062))):
+    def bt(p): a=math.degrees(math.atan2(abs(p[0]),p[2]-HC[2]+.02)); return float(np.interp(a,[0,14,30,48,62,80],[LY-.010,LY-.010,LY-.006,LY+.006,LY+.030,LY+.060])),a
+    hf=[i for i in headF if (lambda c:(lambda t,a:c[1]<t+.006 and a<88)(*bt(c)))(B0[FV[i]].mean(0))]; ids=sorted({v for i in hf for v in FV[i]}); mp={v:k for k,v in enumerate(ids)}; P0=B0[ids]
+    nn=np.zeros_like(P0)
+    for i in hf:
+        t=[mp[v] for v in FV[i]]; n_=np.cross(P0[t[1]]-P0[t[0]],P0[t[2]]-P0[t[0]]); nn[t]+=n_/(np.linalg.norm(n_)+1e-9)
+    nn/=np.linalg.norm(nn,axis=1)[:,None]+1e-9; Q=[]
+    for p,n_ in zip(P0,nn):
+        t,a=bt(p); k=float(np.clip((t-p[1])/.022,0,1)); k=k*k*(3-2*k)*float(np.clip((88-a)/22,0,1)); under=float(np.clip((LY-.028-p[1])/.030,0,1)); fr=float(np.clip((62-a)/50,0,1))*float(np.clip((p[2]-HC[2]-.02)/.05,0,1))
+        Q.append(p+n_*(thick_*k-.0025)+np.array([0,-drop*under*fr,.010*under*fr]))
+    Q=np.array(Q); yb,yt=Q[:,1].min(),LY+.06
+    uvs=[[.75+.25*(.5+float(np.clip(math.atan2(Q[mp[v]][0],Q[mp[v]][2]-HC[2]+.03)/1.7,-1,1))*.48),1-(.5+.25*(.02+.95*(yt-Q[mp[v]][1])/(yt-yb)))] for i in hf for v in FV[i]]
+    o=newobj('beard%d'%nb,Q,[[mp[v] for v in FV[i]] for i in hf],uvs); applymod(o,'SUBSURF',levels=1); decim(o,900); finish('beard%d'%nb,o,part='hair')
 # ---------- how much open sky each point sees, and how far it is from an open edge ----------
 def tree(names):
     P=[];T=[];b=0
@@ -472,7 +492,7 @@ for n,m in mods.items():
     with_=tuple(BODY+([n] if n not in BODY and not n.startswith('lo_') else []))
     if n.startswith('gloves'): with_=tuple(x for x in with_ if x!='hands')
     if with_ not in trees: trees[with_]=tree(with_)
-    m['ao']=occlusion(m,trees[with_],.10 if n.startswith(('hair','gloves','pads','eyes','brow','lash')) else .22)
+    m['ao']=occlusion(m,trees[with_],.10 if n.startswith(('hair','tail','beard','gloves','pads','eyes','brow','lash')) else .22)
 for n in('collar',): mods[n]['ao']=np.maximum(mods[n]['ao'],.72)
 for n in('collar','cap','padsBat','shirt','hat'): m=mods[n]; log('outward',n,float(((m['P']-m['P'].mean(0))*m['N']*[1,0,1]).sum(1).mean().round(4)))
 log('occlusion')
@@ -558,9 +578,15 @@ bits=np.zeros((2048,2048,4),np.uint8); bits[...,:3]=110
 def sheet(f,x,y,s,flat=None,gain=.42):
     im=Image.open(ARA+'textures/'+f).convert('RGBA'); a=np.asarray(im).astype(np.float32); al=a[...,3]/255; g=lin(a[...,:3]).mean(-1); on=al>.5; mu=g[on].mean(); v=np.where(al>.03,g/mu,1)*gain; v=np.where(al>.3,v,gain)
     if flat: v[:]=flat
-    if f.startswith('hair'): al=al.copy(); al[2048-90:,:330]=0; al[2048-90:,2048-330:]=0
+    if f.startswith('hair'): al=al.copy(); al[2048-90:,:330]=0; al[2048-90:,2048-330:]=0; al[:60,:330]=0 if 'afro' in f else al[:60,:330]; al[:60,1700:]=0 if 'pony' in f else al[:60,1700:]
     o=np.dstack([srgb(v)]*3+[(al*255).astype(np.uint8)]); bits[y:y+s,x:x+s]=np.asarray(Image.fromarray(o).resize((s,s),Image.LANCZOS))
-sheet('hair_short01.png',0,0,1024); sheet('hair_short04.png',0,1024,1024)
+sheet('hair_short01.png',0,0,1024); sheet('hair_short04.png',0,1024,1024); sheet('hair_short02.png',1024,0,512); sheet('hair_afro01.png',1536,0,512); sheet('hair_short03.png',1024,512,512); sheet('hair_ponytail01.png',1536,512,512)
+def whiskers(seed=5): # strands hanging down, thinning to loose tips
+    r=np.random.RandomState(seed); z=1024; g=Image.new('L',(z,z),0); al=Image.new('L',(z,z),0); dg,da=ImageDraw.Draw(g),ImageDraw.Draw(al); da.rectangle([0,0,z,int(z*.62)],fill=255); dg.rectangle([0,0,z,z],fill=70)
+    for i in range(9000):
+        x=r.rand()*z; y=r.rand()**.8*z*.86-40; l=r.uniform(90,260); ph=r.rand()*6; am=r.uniform(2,11); y1=min(y+l,z*r.uniform(.80,.985)); pts=[(x+am*math.sin(ph+k*.9)+r.normal(0,1),y+(y1-y)*k/7) for k in range(8)]; c=int(np.clip(r.normal(108,42),22,235)); w=int(r.choice([2,3,3])); dg.line(pts,fill=c,width=w); da.line(pts,fill=255,width=w)
+    v=np.asarray(g.resize((512,512),Image.LANCZOS)).astype(np.float32)/255; a=np.asarray(al.resize((512,512),Image.LANCZOS)); v=np.clip(.42*v/v.mean(),0,1); return np.dstack([srgb(v)]*3+[a]).astype(np.uint8)
+bits[1024:1536,1536:2048]=whiskers()
 for i,b in enumerate(('001','008','010')): sheet(f'eyebrows_eyebrow{b}.png',1024+256*(i%2),1024+256*(i//2),256,.3)
 sheet('eyelashes_eyelashes01.png',1024,1536,512,.3)
 g=lin(Image.open(ARA+'textures/outfit_shoes02.jpg').convert('RGB')).mean(-1); gb=blur(g,40)+.012; v=np.clip(.62+.30*np.clip(g/gb-1,-1,1.6),.06,.95); o=np.dstack([srgb(v)]*3+[np.full(v.shape,255,np.uint8)]); bits[1536:,1536:]=np.asarray(Image.fromarray(o).resize((512,512),Image.LANCZOS))
@@ -581,7 +607,7 @@ def normals(m,P):
     T=m['T']; fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); N=np.zeros_like(P); key={}; ids=np.array([key.setdefault(tuple(np.round(p,5)),len(key)) for p in m['P']]); W=np.zeros((len(key),3))
     for k in range(3): np.add.at(W,ids[T[:,k]],fn)
     N=W[ids]; return N/(np.linalg.norm(N,axis=1)[:,None]+1e-12)
-HEADY=('head','neck','eyes','hair','brow','lash','cap','hat','helmet','lo_head','lo_neck')
+HEADY=('beard','tail','head','neck','eyes','hair','brow','lash','cap','hat','helmet','lo_head','lo_neck')
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from keep_joints import keep
 for b in(0,1):
     for n,d in keep({n:(m['D'][b],m['W']) for n,m in mods.items()}).items(): mods[n]['D']=np.array(mods[n]['D']); mods[n]['D'][b]=d

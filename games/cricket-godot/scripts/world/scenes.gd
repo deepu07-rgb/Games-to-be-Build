@@ -153,8 +153,10 @@ func wicket(star: Actor, batter: Actor, big: bool, done: Callable) -> void:
 	var count := mini(mates.size(), 9 if big else 5)
 	var gather := func(i: int):
 		var m: Actor = mates[i]
-		var a := float(i) / count * TAU + 0.4
-		var r := 1.0 + (0.7 if i > 4 else 0.0)
+		var row: bool = i > 4
+		var n: int = count - 5 if row else mini(5, count)
+		var a: float = star.yaw + 2.0 + (i - 4.5 if row else float(i)) / maxf(1.0, n if row else n - 1) * 3.9 # round the far side, so the camera keeps its view of the star
+		var r := 1.75 if row else 1.05
 		send(m, star.x + sin(a) * r, star.z + cos(a) * r, 7.4, 0.12, func(q):
 			face(q, star)
 			q.play("highFive" if i == 0 else "huddle" if i % 3 else "clap", { "blend": 0.25, "next": "huddle" })
@@ -162,7 +164,7 @@ func wicket(star: Actor, batter: Actor, big: bool, done: Callable) -> void:
 	for i in count:
 		var m: Actor = mates[i]
 		L.append([0.15 + i * 0.14, func(): m.play("fistPump" if i % 2 else "leap", { "blend": 0.2, "t": 0.1 })])
-		L.append([0.55 + i * 0.07 + 0.3, func(): gather.call(i)])
+		L.append([maxf(0.6, meet - 0.15 - Vector2(m.x - star.x, m.z - star.z).length() / 7.4) + i * 0.05, func(): gather.call(i)])
 	for i in range(count, mates.size()):
 		var m: Actor = mates[i]
 		L.append([0.3 + (i - count) * 0.2, func(): m.play("clap", { "blend": 0.3 })])

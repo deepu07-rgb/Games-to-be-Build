@@ -25,7 +25,7 @@ export const isSpin = t => ['OB', 'LB', 'SLA', 'LWS'].includes(t), isPace = t =>
 // name | bat hand | role | bowling | batting | power | bowling rating | fielding | skills | c = captain
 const T = (id, name, code, rank, kit, tones, rows) => ({ id, name, code, rank, kit, tones, rows });
 const RAW = [
-  T('IND', 'India', 'IND', 1, { shirt: '#1767d6', k2: '#ff8a1a', k3: '#ffffff', trouser: '#1767d6', cap: '#12328c', pat: 1, ink: '#ffffff', ui: '#1767d6', ui2: '#ff8a1a' }, [3, 4, 5, 4], `Arjun Mehra|R|BAT|OB|91|84|28|86|Anchor,Chaser|c
+  T('IND', 'India', 'IND', 1, { shirt: '#1767d6', k2: '#ff8a1a', k3: '#ffffff', trouser: '#1767d6', cap: '#12328c', pat: 1, ink: '#ffffff', ui: '#1767d6', ui2: '#ff8a1a' }, [2, 3, 4, 3], `Arjun Mehra|R|BAT|OB|91|84|28|86|Anchor,Chaser|c
 Vihaan Rathore|L|BAT|-|89|93|0|82|Gap Finder,Power Hitter
 Kabir Sethi|R|BAT|-|88|80|0|84|Pace Ace
 Rudra Deshpande|R|BAT|OB|87|91|34|80|360°
@@ -183,7 +183,25 @@ export const SKIN = ['#eebf9f', '#dfa982', '#cc9468', '#b57c52', '#9c6642', '#7c
 const HAIR = ['#120c09', '#1b120c', '#2a1a10', '#4a2f1a', '#7a5128', '#a8763a'];
 const cl = (v, a = 5, b = 99) => Math.max(a, Math.min(b, Math.round(v)));
 
-export function buildTeams() {
+// one body for everyone: hair cut, beard, height, skin and face make each player a different person
+export const HAIRS = ['Short', 'Full', 'Cropped', 'Tousled', 'Curly', 'Collar length', 'Tied back'];
+// name, how thick, which part of the face (0 all, 1 moustache, 2 goatee, 3 chin strap, 4 moustache over stubble), and hair that stands off the face
+export const BEARDS = [['Clean shaven', 0, 0], ['Stubble', .35, 0], ['Short beard', .65, 0], ['Full beard', 1, 0], ['Moustache', 1, 1], ['Goatee', 1, 2], ['Chin strap', .9, 3], ['Moustache and stubble', 1, 4], ['Thick beard', 1, 0, 0], ['Long beard', 1, 0, 1]];
+export const beardOf = L => L.bs ?? [0, .35, .65, 1].reduce((a, v, i, q) => Math.abs(v - (L.beard || 0)) < Math.abs(q[a] - (L.beard || 0)) ? i : a, 0);
+const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function dealLooks(id, P) {
+  const r = rng(hash(id + 'looks')), n = P.length; let H, B;
+  for (let k = 0; k < 200; k++) {
+    H = shuffle([0, 0, 0, 2, 2, 2, 1, 1, 3, 3, 3, 4, 4, 5, 6], r); B = shuffle([0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9], r);
+    P.forEach((p, i) => { const t = p.look.tone; if (t >= 5 && (H[i] === 1 || H[i] === 5)) H[i] = 4; if (t < 2 && H[i] === 4) H[i] = 3; });
+    if (new Set(P.map((p, i) => H[i] * 10 + B[i])).size === n) break;
+  }
+  const key = P.map(p => r() + (isPace(p.bowl) && p.bw > 75 ? .45 : p.role === 'WK' ? -.35 : 0)), rank = key.map(k => key.filter(q => q < k).length); // fast bowlers tend to be tall, keepers short
+  P.forEach((p, i) => { p.look.style = H[i]; p.look.bs = B[i]; p.look.beard = BEARDS[B[i]][1]; p.look.h = +((170 + 2 * rank[i]) / 182).toFixed(3); });
+}
+// saves from before these looks: players nobody had edited take the new ones
+export function freshLooks(teams) { const D = buildTeams(), old = buildTeams(true); for (const t of teams) for (const p of t.players) { if (!p.look || p.look.bs !== undefined) continue; const f = T => T.find(q => q.id === t.id)?.players.find(q => q.id === p.id)?.look, a = f(old), b = f(D); if (a && ['tone', 'hair', 'style', 'beard', 'h', 'build'].every(k => a[k] === p.look[k])) Object.assign(p.look, { style: b.style, bs: b.bs, beard: b.beard, h: b.h }); } }
+export function buildTeams(plain) {
   return RAW.map(t => {
     const used = new Set();
     const players = t.rows.trim().split('\n').map((row, i) => {
@@ -196,6 +214,7 @@ export function buildTeams() {
         fld: +fld, look: { tone: fair, hair: light ? HAIR[Math.floor(r() * 6)] : HAIR[Math.floor(r() * 3)], style: r() < .62 ? 0 : 1, beard: r() < .3 ? 0 : +(r() * .9 + .1).toFixed(2), build: r() < .4 ? 0 : r() < .55 ? 1 : 2, h: +(0.965 + r() * .085 + (isPace(bowl) && W > 75 ? .03 : 0)).toFixed(3), celeb: Math.floor(r() * 22), ton: Math.floor(r() * 10) }
       };
     });
+    if (!plain) dealLooks(t.id, players);
     return { id: t.id, name: t.name, code: t.code, rank: t.rank, kit: t.kit, players, xi: defaultXI(players), };
   });
 }

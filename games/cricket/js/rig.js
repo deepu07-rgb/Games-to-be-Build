@@ -100,7 +100,7 @@ export const PHOTOS = ['sa', 'sb', 'af', 'ag', 'eu'];
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 export function features(id, L) {
   const h = hash(id) >>> 3, q = n => Math.floor(h / n), t = L.tone, o = t < 2 ? { face: 5 + h % 2, photo: ['eu', 'sb'][q(2) % 2] } : t < 5 ? { face: h % 3, photo: ['sa', 'sb'][q(3) % 2] } : { face: 3 + h % 2, photo: ['af', 'ag'][q(2) % 2] };
-  if (L.face !== undefined && L.face >= 0) o.face = L.face; o.brow = q(6) % 3; o.hair = L.style === 1 ? ',hair1' : L.style === 2 ? '' : [',hair0', ',hair0', ''][q(18) % 3]; o.blue = t < 2 && q(36) % 2 === 0; return o;
+  if (L.face !== undefined && L.face >= 0) o.face = L.face; o.brow = q(6) % 3; o.hair = [',hair0', ',hair1', '', ',hair2', ',hair3', ',hair1,tail0', ',hair5'][L.style] ?? ',hair0'; o.tail = L.style === 5 ? ',tail0' : L.style === 6 ? ',tail1' : ''; o.blue = t < 2 && q(36) % 2 === 0; return o;
 }
 
 // ---------------------------------------------------------------- material
@@ -113,21 +113,23 @@ const VHEAD = '#include <common>\nattribute vec4 aInfo; flat varying float vPart
 export function playerMaterial(tex, look, blank) {
   const m = new THREE.MeshStandardMaterial({ map: tex.skin.sa, normalMap: tex.cloth, side: THREE.DoubleSide, metalness: 0, roughness: 1 });
   const cols = []; for (let i = 0; i < NPART; i++) cols.push(new THREE.Color(1, 1, 1));
-  const U = m.userData.U = { uCol: { value: cols }, uK2: { value: C3('#fff') }, uK3: { value: C3('#fff') }, uPat: { value: 0 }, uBeard: { value: .5 }, uHairC: { value: C3('#120c08') }, uDecal: { value: blank }, uRim: { value: 0 }, uBlue: { value: 0 }, tMask: { value: tex.mask }, tKnit: { value: tex.knit }, tBits: { value: tex.bits } };
+  const U = m.userData.U = { uCol: { value: cols }, uK2: { value: C3('#fff') }, uK3: { value: C3('#fff') }, uPat: { value: 0 }, uBeard: { value: .5 }, uBs: { value: 0 }, uHairC: { value: C3('#120c08') }, uDecal: { value: blank }, uRim: { value: 0 }, uBlue: { value: 0 }, tMask: { value: tex.mask }, tKnit: { value: tex.knit }, tBits: { value: tex.bits } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', VHEAD)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vPart=aInfo.x; vRest=position; vRestN=normal.z; vShade=aInfo.yz/255.;
-if(aInfo.x<.5&&abs(position.x)>.165&&position.y>1.05){ float ta=(abs(position.x)-.185)*.66-(position.y-1.37)*.752; transformed-=normal*.016*smoothstep(.195,.165,ta); } // keep the upper arm inside the sleeve`);
+if(aInfo.x<.5&&abs(position.x)>.165&&position.y>1.05){ float ta=(abs(position.x)-.185)*.66-(position.y-1.37)*.752; transformed-=normal*.016*smoothstep(.195,.165,ta); } // keep the upper arm inside the sleeve
+if(aInfo.x<.5&&abs(position.x)<.165&&position.y>1.2) transformed-=normal*.02*smoothstep(1.445,1.40,position.y); // and the chest inside the shirt`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 flat varying float vPart; varying vec3 vRest; varying float vRestN; varying vec2 vShade;
-uniform vec3 uCol[${NPART}]; uniform vec3 uK2,uK3,uHairC; uniform float uBeard,uRim,uBlue; uniform int uPat; uniform sampler2D uDecal,tMask,tKnit,tBits;
+uniform vec3 uCol[${NPART}]; uniform vec3 uK2,uK3,uHairC; uniform float uBeard,uRim,uBlue; uniform int uPat,uBs; uniform sampler2D uDecal,tMask,tKnit,tBits;
+float whisk(vec2 u){ if(uBs==0)return 1.; float l=abs(u.y-.498); float m=(1.-smoothstep(.378,.398,u.x))*(1.-smoothstep(.070,.082,l)),g=smoothstep(.392,.402,u.x)*(1.-smoothstep(.052,.066,l+.10*max(0.,.43-u.x))); if(uBs==1)return m; if(uBs==2)return max(max(m,g),(1.-smoothstep(.060,.072,l))*step(.36,u.x)); if(uBs==3)return smoothstep(-.010,.010,u.x-(.437-l*l*2.5)); return max(m,.34); }
 ${NOISE}
 float ed(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }
 // shirt designs: sides, yoke, sash, fade, pinstripe, centre band
 vec3 kit(vec3 p,vec3 c){
-  float ax=abs(p.x),ta=(ax-.185)*.66-(p.y-1.37)*.752,arm=step(.165,ax)*step(1.10,p.y),sl=ed(ta+.012+max(0.,1.30-p.y)*.4)*arm;
+  float ax=abs(p.x),ta=(ax-.185)*.66-(p.y-1.37)*.752,arm=step(.165+max(0.,1.29-p.y)*.5,ax)*step(1.10,p.y),sl=ed(ta+.012+max(0.,1.30-p.y)*.4)*arm;
   if(uPat==1){ float w=mix(.050,.012,smoothstep(.95,1.30,p.y)),d=abs(p.z-.012+(p.y-1.1)*.06)-w,side=(1.-arm*step(-.02,ta))*step(.09,ax)*ed(1.335-p.y); c=mix(c,uK2,side*ed(-d)); c=mix(c,uK3,side*ed(.0028-abs(d))); }
   else if(uPat==2){ float y=p.y+(p.z>0.?ax*.35:0.); c=mix(c,uK2,max(sl,ed(y-1.300))); c=mix(c,uK3,ed(.006-abs(y-1.300))*(1.-sl)); }
   else if(uPat==3){ float d=p.y-1.17-p.x*.75,fr=step(0.,p.z); c=mix(c,uK2,ed(.05-abs(d))*(1.-sl)*fr); c=mix(c,uK3,ed(.008-abs(abs(d)-.062))*(1.-sl)*fr); c=mix(c,uK2,sl); }
@@ -138,14 +140,14 @@ vec3 kit(vec3 p,vec3 c){
       .replace('#include <map_fragment>', `
 int pt=int(vPart+.5); vec3 c=uCol[pt],nm=vec3(.5,.5,1.); float gRough=.8,gSpec=1.,gMet=0.,ao=vShade.x,dist=vViewPosition.z,nDep=1.; vec2 uv0=vMapUv;
 if(pt<2){ // skin: a photograph, in this player's tone
-  vec3 t=texture2D(map,uv0).rgb/.35; vec4 k=texture2D(tMask,uv0); float bd=clamp(k.b*uBeard*1.15,0.,1.),hd=smoothstep(.1,.9,(1.-k.a)*2.);
+  vec3 t=texture2D(map,uv0).rgb/.35; vec4 k=texture2D(tMask,uv0); float bd=clamp(k.b*whisk(uv0)*uBeard*1.15,0.,1.),hd=smoothstep(.1,.9,(1.-k.a)*2.);
   c*=mix(t,vec3(dot(t,vec3(.33))),.1); c*=mix(1.04,.80,smoothstep(.12,.55,dot(uCol[0],vec3(.3,.6,.1)))); c=mix(c,uHairC*.8+uCol[0]*.05,max(bd*.82,hd*.88)); float hairy=max(bd,hd),oil=smoothstep(.035,.0,abs(vRest.x))*smoothstep(1.53,1.58,vRest.y);
   gRough=mix(.50-.07*oil,.80,hairy); gSpec=.9; nm.xy=k.rg; nDep=1.1*smoothstep(9.,2.,dist); }
 else if(pt==2){ c=texture2D(map,uv0+vec2(uBlue*.24740,0.)).rgb*mix(.42,.85,ao); gRough=.08; gSpec=1.2; }
 else if(pt==5){ c=uHairC*(.7+.6*ns3(vRest*vec3(500.,90.,500.))); gRough=.7; }
 else if(pt==6||pt==8){ // knitted shirt with name and number; trousers
   vec3 f=texture2D(normalMap,uv0).rgb,w=texture2D(tKnit,uv0*62.).rgb; float near=smoothstep(5.,1.2,dist),crease=mix(.66,1.10,f.b);
-  if(pt==6){ c=kit(vRest,c); float hem=(1.-vShade.y)*.10; bool sleeve=abs(vRest.x)>.20&&vRest.y<1.44;
+  if(pt==6){ c=kit(vRest,c); float hem=(1.-vShade.y)*.10; bool sleeve=abs(vRest.x)>.20+max(0.,1.27-vRest.y)*.5&&vRest.y<1.44;
     if(sleeve) c=mix(c,uK3,ed(.016-(.10-hem))); else if(vRest.y>1.36) c=mix(c,uK3,ed(.014-(.10-hem)));
     if(abs(.10-hem-((sleeve||vRest.y>1.36)?.017:.022))<.0011) crease*=mix(1.,.72,near);
     bool bk=vRest.z<-.005; vec2 q=vec2((bk?.17-vRest.x:vRest.x+.17)/.34,(vRest.y-1.04)/.34);
@@ -188,17 +190,17 @@ export function applyLook(m, L) {
   c[P.skin].copy(S); c[P.lips].copy(S).multiply(new THREE.Color(.92, .62, .60)); c[P.eyew].set('#d9d4cc'); U.uBlue.value = L.blue ? 1 : 0; c[P.iris].set(L.iris || '#3a2413'); c[P.pupil].set('#050505'); c[P.hair].set(L.hair);
   c[P.shirt].set(L.shirt); c[P.shtrim].set(L.k3 || L.k2); c[P.trouser].set(L.trouser); c[P.shoe].set(L.shoe || '#f2f2f2'); c[P.sole].set(L.sole || '#e8e8e8'); c[P.cap].set(L.cap); c[P.captrim].set(L.cap).multiplyScalar(.78); c[P.helmet].set(L.cap); c[P.grille].set('#c9ced6');
   c[P.pad].set(L.pad || '#f3f3f0'); c[P.padtrim].set(L.padTrim || '#dcdcd8'); c[P.glove].set(L.glove || '#f5f5f2'); c[P.glovetrim].set(L.gloveTrim || L.k2);
-  U.uK2.value.set(L.k2); U.uK3.value.set(L.k3 || L.k2); U.uPat.value = L.pat || 0; U.uBeard.value = L.beard ?? .4; U.uHairC.value.set(L.hair); U.uRim.value = L.stripe ? 1 : 0;
+  U.uK2.value.set(L.k2); U.uK3.value.set(L.k3 || L.k2); U.uPat.value = L.pat || 0; U.uBeard.value = L.beard ?? .4; U.uBs.value = L.bs || 0; U.uHairC.value.set(L.hair); U.uRim.value = L.stripe ? 1 : 0;
 }
 
 // ---------------------------------------------------------------- name + number decal (one small canvas per shirt)
-export function decalTexture(name, num, team, col, stroke) {
+export function decalTexture(name, num, team, col, stroke, edge = stroke) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   g.clearRect(0, 0, 512, 256); g.textAlign = 'center'; g.fillStyle = col; g.strokeStyle = stroke; g.lineJoin = 'round';
   const nm = String(name).toUpperCase(); let fs = 38; g.font = `800 ${fs}px "Barlow Condensed","Arial Narrow",sans-serif`; while (g.measureText(nm).width > 210 && fs > 15) { fs -= 2; g.font = `800 ${fs}px "Barlow Condensed","Arial Narrow",sans-serif`; }
   g.fillText(nm, 128, 58); g.font = '800 142px "Barlow Condensed","Arial Narrow",sans-serif'; g.lineWidth = 7; g.strokeText(num, 128, 180); g.fillText(num, 128, 180);
-  g.font = '800 40px "Barlow Condensed","Arial Narrow",sans-serif'; let ts = 40; while (g.measureText(team.toUpperCase()).width > 190) { ts -= 2; g.font = `800 ${ts}px "Barlow Condensed","Arial Narrow",sans-serif`; }
-  g.fillText(team.toUpperCase(), 384, 128); g.font = '800 26px "Barlow Condensed","Arial Narrow",sans-serif'; g.fillText(num, 324, 74);
+  g.font = '800 62px "Barlow Condensed","Arial Narrow",sans-serif'; let ts = 62; while (g.measureText(team.toUpperCase()).width > 205) { ts -= 2; g.font = `800 ${ts}px "Barlow Condensed","Arial Narrow",sans-serif`; }
+  g.lineWidth = 9; g.strokeStyle = edge; g.strokeText(team.toUpperCase(), 384, 146); g.fillText(team.toUpperCase(), 384, 146);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 

@@ -167,3 +167,4 @@ input[type=range]{accent-color:var(--red);width:100%;height:32px;margin:0}input[
 @media(max-height:330px) and (min-aspect-ratio:1/1){.smx.done .sm3{display:none!important}.msgs{gap:3px}}
 @media(max-height:480px) and (min-aspect-ratio:1/1){.hud .smx.done.on~.cap{position:absolute;top:0;left:calc(100% + 6px);width:max-content;max-width:calc(62vw - 120px)}.hud.flip:has(.runc.on,.radw.pad) .smx.done.on~.cap{left:auto;right:calc(100% + 6px)}}
 .sc4 .bw{flex:none}
+@media(pointer:fine){.radw.pad::after{left:auto;right:0;transform:translate(0,100%)}.fm{padding-inline:calc(5px*var(--tc));gap:4px}.fm kbd{flex:none}.batc.on{min-width:calc(392px*var(--tc))}}
