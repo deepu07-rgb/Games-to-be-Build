@@ -41,8 +41,8 @@ for i, (n, p, o) in enumerate(js['bones']):
 eb = []
 pts = js['points']
 for i, (n, p, o) in enumerate(js['bones']):
-    e = arm.data.edit_bones.new(n); h = heads[i]; c = [k for k in kids.get(i, []) if not js['bones'][k][0].startswith(('thigh', 'clav', 'thumb'))]
-    s = n[-1]; end = {'fing2_' + s: 'f34_' + s, 'thumb_' + s: 'f14_' + s, 'toe_' + s: 'toeTip_' + s}.get(n)
+    e = arm.data.edit_bones.new(n); h = heads[i]; c = [k for k in kids.get(i, []) if not js['bones'][k][0].startswith(('thigh', 'clav', 'thumb', 'index', 'ring', 'little'))]
+    s = n[-1]; end = {**{f + '3_' + s: f'f{i}4_{s}' for i, f in enumerate(('thumb', 'index', 'middle', 'ring', 'little'), 1)}, 'toe_' + s: 'toeTip_' + s}.get(n)
     t = heads[c[0]] if c else np.array(pts[end]) if end else h + np.array([0, .18, .0])
     e.head, e.tail = Vector(toB(h[None])[0]), Vector(toB(t[None])[0])
     if p >= 0: e.parent = eb[p]

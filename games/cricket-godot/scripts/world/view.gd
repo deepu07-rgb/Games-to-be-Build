@@ -345,9 +345,9 @@ func _ball_step() -> void:
 		for q in linked:
 			if is_same(q.agent, b.by):
 				var left := q.rig.mirrored
-				ball = q.hand(not left)
+				ball = q.held(not left)
 				if q.act in ["keepTake", "dive", "stump"] or q.act.begins_with("catch") or q.act.begins_with("jump"):
-					ball = ball.lerp(q.hand(left), 0.5)
+					ball = ball.lerp(q.held(left), 0.5)
 				_hand = { "p": ball, "t": clock, "o": null }
 				break
 		fx.clear_trail()

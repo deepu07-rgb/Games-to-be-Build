@@ -327,5 +327,9 @@ func to_world(q: Vector3) -> Vector3:
 func hand(right := true) -> Vector3:
 	return to_world(rig.palm_r if right else rig.palm_l)
 
+## Where the middle of a ball in the hand is.
+func held(right := true) -> Vector3:
+	return to_world(rig.hold_r if right else rig.hold_l)
+
 func head() -> Vector3:
 	return to_world(rig.head_pos + Vector3(0, 0.1, 0))

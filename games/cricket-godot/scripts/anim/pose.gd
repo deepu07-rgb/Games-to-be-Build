@@ -7,9 +7,9 @@ const CH := {
 	"hip": [0, 3], "hipR": [3, 3], "sp": [6, 3], "hd": [9, 3], "lh": [12, 3], "rh": [15, 3], "le": [18, 3],
 	"re": [21, 3], "lf": [24, 3], "rf": [27, 3], "lfr": [30, 2], "rfr": [32, 2], "bat": [34, 3], "bd": [37, 3],
 	"bf": [40, 3], "gl": [43, 1], "gr": [44, 1], "lc": [45, 1], "rc": [46, 1], "hsl": [47, 1], "hsr": [48, 1],
-	"kn": [49, 2], "lw": [51, 2], "rw": [53, 2],
+	"kn": [49, 2], "lw": [51, 2], "rw": [53, 2], "ptl": [55, 1], "ptr": [56, 1],
 }
-const NCH := 55
+const NCH := 57
 static var REST := _rest()
 
 static func set_pose(p: PackedFloat32Array, o: Dictionary) -> PackedFloat32Array:

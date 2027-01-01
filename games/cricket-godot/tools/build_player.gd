@@ -1,6 +1,6 @@
 extends SceneTree
 ## Puts the exported body, faces, hair and clothes into assets/player/player_model.res.
-## The skeleton already in that file is kept, so every animation still fits.
+## The measurements already in that file are kept, so every animation still fits.
 ## godot --headless --path . -s tools/build_player.gd -- player_export.json
 
 func _init() -> void:
@@ -8,6 +8,12 @@ func _init() -> void:
 	var old: PlayerModel = load("res://assets/player/player_model.res")
 	var m := PlayerModel.new()
 	m.bones = old.bones
+	if src.has("bones"):
+		m.bones = []
+		for b in src.bones:
+			var off := Vector3(b[2][0], b[2][1], b[2][2])
+			var par := int(b[1])
+			m.bones.append({ "name": b[0], "parent": par, "off": off, "head": off + (m.bones[par].head if par >= 0 else Vector3.ZERO) })
 	m.limb = old.limb
 	m.points = old.points
 	m.head_c = Vector3(src.headC[0], src.headC[1], src.headC[2])

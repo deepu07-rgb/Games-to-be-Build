@@ -6,16 +6,24 @@ export const PART = { skin: 0, lips: 1, eyew: 2, iris: 3, pupil: 4, hair: 5, shi
 const NPART = 19;
 
 // ---------------------------------------------------------------- pose channels
-export const CH = { hip: [0, 3], hipR: [3, 3], sp: [6, 3], hd: [9, 3], lh: [12, 3], rh: [15, 3], le: [18, 3], re: [21, 3], lf: [24, 3], rf: [27, 3], lfr: [30, 2], rfr: [32, 2], bat: [34, 3], bd: [37, 3], bf: [40, 3], gl: [43, 1], gr: [44, 1], lc: [45, 1], rc: [46, 1], hsl: [47, 1], hsr: [48, 1], kn: [49, 2], lw: [51, 2], rw: [53, 2] };
-export const NCH = 55;
+export const CH = { hip: [0, 3], hipR: [3, 3], sp: [6, 3], hd: [9, 3], lh: [12, 3], rh: [15, 3], le: [18, 3], re: [21, 3], lf: [24, 3], rf: [27, 3], lfr: [30, 2], rfr: [32, 2], bat: [34, 3], bd: [37, 3], bf: [40, 3], gl: [43, 1], gr: [44, 1], lc: [45, 1], rc: [46, 1], hsl: [47, 1], hsr: [48, 1], kn: [49, 2], lw: [51, 2], rw: [53, 2], ptl: [55, 1], ptr: [56, 1] };
+export const NCH = 57;
 export const REST = new Float32Array(NCH);
 export function setPose(P, o) { for (const k in o) { const c = CH[k]; const v = o[k]; if (!c) throw new Error('bad channel ' + k); if (c[1] === 1) P[c[0]] = v; else for (let i = 0; i < c[1]; i++) if (v[i] !== undefined && v[i] !== null) P[c[0] + i] = v[i]; } return P; }
-setPose(REST, { hip: [0, .912, 0], hipR: [0, 0, 0], sp: [0, .02, 0], hd: [0, 0, 0], lh: [.27, .80, .06], rh: [-.27, .80, .06], le: [.5, -.1, -1], re: [-.5, -.1, -1], lf: [.11, 0, .08], rf: [-.11, 0, .08], lfr: [.12, 0], rfr: [-.12, 0], bat: [-.2, .8, .2], bd: [0, -1, 0], bf: [0, 0, 1], gl: 0, gr: 0, lc: .35, rc: .35, hsl: 0, hsr: 0, kn: [0, 0], lw: [0, 0], rw: [0, 0] });
+setPose(REST, { hip: [0, .912, 0], hipR: [0, 0, 0], sp: [0, .02, 0], hd: [0, 0, 0], lh: [.27, .80, .06], rh: [-.27, .80, .06], le: [.5, -.1, -1], re: [-.5, -.1, -1], lf: [.11, 0, .08], rf: [-.11, 0, .08], lfr: [.12, 0], rfr: [-.12, 0], bat: [-.2, .8, .2], bd: [0, -1, 0], bf: [0, 0, 1], gl: 0, gr: 0, lc: .35, rc: .35, hsl: 0, hsr: 0, kn: [0, 0], lw: [0, 0], rw: [0, 0], ptl: 0, ptr: 0 });
 export const pose = o => setPose(REST.slice(), o);
 
-// How far the fingers bend. c is what an animation asks for: 0 open hand, .35 hanging loose, .8 holding a ball, 1 fist.
-// 0 leaves the fingers exactly as they were modelled. Lower the .74 and .02 for straighter fingers.
-export const fingerBend = c => { c = Math.min(1.15, Math.max(0, c)); return c < .7 ? .02 + .74 * Math.pow(c / .7, 2.2) : .20 + .80 * c; };
+// Hand shapes. lc and rc in an animation go from 0 open, through .35 hanging loose and .8 holding a ball, to 1 fist. ptl and ptr point the index finger.
+// bend: how far each joint turns in radians, on top of the modelled hand, for index, middle, ring and little finger, knuckle first.
+// close: how far the fingers come together. thumb: where its three bones point, as [along the fingers, towards the palm, towards the index side].
+export const HAND = {
+  open: { bend: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], close: 0, thumb: null },
+  loose: { bend: [[.10, .22, .12], [.17, .29, .16], [.23, .35, .20], [.28, .38, .22]], close: .60, thumb: [[.74, .30, .60], [.90, .30, .32], [.94, .32, .10]] },
+  ball: { bend: [[.34, .48, .30], [.34, .50, .30], [.50, .78, .45], [.62, .90, .50]], close: .45, thumb: [[.66, .62, .42], [.72, .66, .16], [.84, .52, -.10]] },
+  fist: { bend: [[1.22, 1.62, .90], [1.28, 1.66, .95], [1.32, 1.66, .95], [1.34, 1.62, .95]], close: .95, thumb: [[.84, .50, .26], [.60, .34, -.72], [.16, -.04, -.98]] },
+  bat: { bend: [[.78, 1.10, .60], [.88, 1.18, .65], [.95, 1.20, .65], [1.0, 1.15, .65]], close: .80, thumb: [[.72, .62, .32], [.56, .52, -.64], [.22, .06, -.97]] },
+  point: { bend: [[-.05, -.12, -.10], [1.28, 1.66, .95], [1.32, 1.66, .95], [1.34, 1.62, .95]], close: .80, thumb: [[.84, .52, .20], [.58, .36, -.72], [.16, -.02, -.98]] }
+};
 
 // ---------------------------------------------------------------- tiny vector maths on plain arrays (no allocation in the hot path)
 const V = () => new THREE.Vector3();
@@ -40,7 +48,7 @@ export class PlayerModel {
     const H = n => this.bones[this.bi[n]].head, P = n => new THREE.Vector3(...this.pts[n]);
     this.L = {};
     for (const s of ['l', 'r']) {
-      const u = H('uarm_' + s), f = H('farm_' + s), h = H('hand_' + s), k = H('fing1_' + s);
+      const u = H('uarm_' + s), f = H('farm_' + s), h = H('hand_' + s), k = ['index1_', 'middle1_', 'ring1_', 'little1_'].reduce((v, n) => v.addScaledVector(H(n + s), .25), new THREE.Vector3());
       const du = f.clone().sub(u), df = h.clone().sub(f), nr = du.clone().cross(df);
       const dn = P('dorsal_' + s), fd = k.clone().sub(h);
       const t = H('thigh_' + s), c = H('calf_' + s), a = H('foot_' + s), b = H('toe_' + s);
@@ -62,10 +70,17 @@ export class PlayerModel {
     }
     this.off = this.bones.map(b => b.off);
     for (const s of ['l', 'r']) { const L = this.L[s]; L.wr = new THREE.Quaternion().setFromUnitVectors(L.fd, L.fd.clone().lerp(L.df, .8).normalize()); }
-    this._thumbs();
+    this._hands();
   }
-  _thumbs() { // how far the thumb turns to lie across closed fingers, measured from the middle of its own skin
-    const h = this.mods.hands; for (const s of ['l', 'r']) { const L = this.L[s], ti = this.bi['thumb_' + s], mid = new THREE.Vector3(), v = new THREE.Vector3(); let n = 0; for (let i = 0; i < h.n; i++) for (let j = 0; j < 4; j++) if (h.J[i * 4 + j] === ti && h.W[i * 4 + j]) { const w = h.W[i * 4 + j]; mid.addScaledVector(v.set(h.P[i * 3], h.P[i * 3 + 1], h.P[i * 3 + 2]), w); n += w; } const td = mid.multiplyScalar(1 / n).sub(this.bones[ti].head).normalize(), pw = L.palm.clone().addScaledVector(L.fd, -L.palm.dot(L.fd)).normalize(), out = td.clone().addScaledVector(L.fd, -td.dot(L.fd)); out.addScaledVector(pw, -out.dot(pw)).normalize(); L.tuck = new THREE.Quaternion().setFromUnitVectors(td, L.fd.clone().multiplyScalar(.25).addScaledVector(out, -.7).addScaledVector(pw, .65).normalize()); }
+  _hands() { // each finger bends about its own axis; each thumb shape is three turns that aim its bones
+    const P = n => new THREE.Vector3(...this.pts[n]), cr = (a, b) => new THREE.Vector3().crossVectors(a, b); this.fin = new Uint8Array(this.bones.length);
+    for (const s of ['l', 'r']) {
+      const L = this.L[s], dn = L.dn.clone().normalize(), fd = L.fd.clone().addScaledVector(dn, -L.fd.dot(dn)).normalize(), side = L.curl.clone().negate(); side.addScaledVector(dn, -side.dot(dn)).addScaledVector(fd, -side.dot(fd)).normalize();
+      const at = (f, k) => P(`f${f}${k}_${s}`), dir = (f, a, b) => at(f, b).sub(at(f, a)).normalize(), mid = dir(3, 1, 4); mid.addScaledVector(dn, -mid.dot(dn)).normalize();
+      L.fingers = ['index', 'middle', 'ring', 'little'].map((n, i) => { const d = dir(i + 2, 1, 4), q = d.clone().addScaledVector(dn, -d.dot(dn)).normalize(); return { b: [1, 2, 3].map(k => this.bi[n + k + '_' + s]), ax: cr(d, dn.clone().negate()).normalize(), sp: Math.atan2(cr(mid, q).dot(dn), mid.dot(q)) }; });
+      L.thumb = [1, 2, 3].map(k => this.bi[`thumb${k}_${s}`]); L.dnn = dn; L.hold = L.palm.clone().addScaledVector(dn, -.017).addScaledVector(fd, .010); L.aim = {}; for (const f of L.fingers) f.b.forEach(i => this.fin[i] = 1); L.thumb.forEach(i => this.fin[i] = 1);
+      for (const k in HAND) L.aim[k] = [0, 1, 2].map(i => { const t = HAND[k].thumb; return t ? new THREE.Quaternion().setFromUnitVectors(dir(1, i + 1, i + 2), fd.clone().multiplyScalar(t[i][0]).addScaledVector(dn, -t[i][1]).addScaledVector(side, t[i][2]).normalize()) : new THREE.Quaternion(); });
+    }
   }
   // one mesh for a whole outfit. solid parts are one draw call; loose hair, named after a "/", is a second one
   geometry(kind, build = 0, face = 0) { // build: 0 regular, 1 stocky, 2 slim. face: one of seven heads
@@ -230,7 +245,7 @@ export class Rig {
     this.skel = new THREE.Skeleton(bs, inv); this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.group.add(this.mesh);
     this.R = bs.map(() => new THREE.Quaternion()); this.X = bs.map(() => new THREE.Vector3()); // posed world rotation and head position in character space
     this.batP = new THREE.Vector3(); this.batQ = new THREE.Quaternion(); this.bat = null; this.mirror = false;
-    this.palmL = new THREE.Vector3(); this.palmR = new THREE.Vector3();
+    this.palmL = new THREE.Vector3(); this.palmR = new THREE.Vector3(); this.holdL = new THREE.Vector3(); this.holdR = new THREE.Vector3(); // middle of the palm, and of a ball held in it
     this.lq = bs.map(() => new THREE.Quaternion());
   }
   attachBat(b) { this.bat = b; this.group.add(b); }
@@ -282,9 +297,8 @@ export class Rig {
       if (hq) { q0.slerp(hq, w); // share the wrist twist with the forearm so it does not candy-wrap
         q1.copy(R[fi]).invert().multiply(q0); const pr = q1.x * l.df.x + q1.y * l.df.y + q1.z * l.df.z; const tw = 2 * Math.atan2(pr, q1.w); const t2 = tw > Math.PI ? tw - 2 * Math.PI : tw < -Math.PI ? tw + 2 * Math.PI : tw; q3.setFromAxisAngle(l.df, t2 * .6); R[fi].multiply(q3); }
       R[hi].copy(q0);
-      const c0 = P[left ? 45 : 46], cu = fingerBend(c0) * (1 - w) + 1.05 * w; const fu = Math.max(0, Math.min(1, (c0 - .6) / .4)), fist = fu * fu * (3 - 2 * fu) * (1 - w); /* closes fully, thumb over the fingers */ const f1 = this._child('fing1_' + s, 'hand_' + s); q1.setFromAxisAngle(l.curl, (left ? 1 : -1) * (cu * 1.02 + fist * .42)); R[f1].copy(R[hi]).multiply(q1); const f2 = this._child('fing2_' + s, 'fing1_' + s); q1.setFromAxisAngle(l.curl, (left ? 1 : -1) * (cu * 1.5 + fist * .45)); R[f2].copy(R[f1]).multiply(q1);
-      const ti = this._child('thumb_' + s, 'hand_' + s); q1.setFromAxisAngle(l.fd, (left ? -1 : 1) * cu * .55).slerp(l.tuck, fist); R[ti].copy(R[hi]).multiply(q1);
-      (left ? this.palmL : this.palmR).copy(l.palm).applyQuaternion(R[hi]).add(X[hi]);
+      this._fingers(left ? 0 : 1, l, P[left ? 45 : 46], w, P[left ? 55 : 56]);
+      (left ? this.palmL : this.palmR).copy(l.palm).applyQuaternion(R[hi]).add(X[hi]); (left ? this.holdL : this.holdR).copy(l.hold).applyQuaternion(R[hi]).add(X[hi]);
       // bat axes were clobbered: _d etc are scratch from here on
     }
     // legs
@@ -300,13 +314,20 @@ export class Rig {
     }
     this._write();
   }
+  _fingers(h, l, c, w, pt) { // turns of the finger bones inside the hand. They depend on the shape only, so they are kept until it changes
+    c = Math.min(1, Math.max(0, c)); const k = this.hk ||= [[-1, 0, 0], [-1, 0, 0]], o = k[h]; if (Math.abs(o[0] - c) + Math.abs(o[1] - w) + Math.abs(o[2] - pt) < .002) return; o[0] = c; o[1] = w; o[2] = pt;
+    const a = c < .35 ? 'open' : c < .8 ? 'loose' : 'ball', b = c < .35 ? 'loose' : c < .8 ? 'ball' : 'fist', u = c < .35 ? c / .35 : c < .8 ? (c - .35) / .45 : (c - .8) / .2, t = u * u * (3 - 2 * u), A = HAND[a], B = HAND[b], mix = (x, y, z, v) => { const m = x + (y - x) * t, n = m + (z - m) * w; return n + (v - n) * pt; }, lq = this.lq, q0 = Rig.q0, q1 = Rig.q1, q2 = Rig.q2;
+    const cl = mix(A.close, B.close, HAND.bat.close, HAND.point.close);
+    l.fingers.forEach((f, i) => { for (let j = 0; j < 3; j++) lq[f.b[j]].setFromAxisAngle(f.ax, mix(A.bend[i][j], B.bend[i][j], HAND.bat.bend[i][j], HAND.point.bend[i][j])); lq[f.b[0]].premultiply(q0.setFromAxisAngle(l.dnn, -f.sp * cl)); });
+    q0.identity(); for (let j = 0; j < 3; j++) { q1.copy(l.aim[a][j]).slerp(l.aim[b][j], t); if (w) q1.slerp(l.aim.bat[j], w); if (pt) q1.slerp(l.aim.point[j], pt); lq[l.thumb[j]].copy(q0.invert()).multiply(q1); q0.copy(q1); }
+  }
   _write() {
     const bs = this.m.bones, R = this.R, lq = this.lq;
-    for (let i = 0; i < bs.length; i++) { const p = bs[i].parent; if (p < 0) lq[i].copy(R[i]); else lq[i].copy(R[p]).invert().multiply(R[i]); }
+    for (let i = 0; i < bs.length; i++) { if (this.m.fin[i]) continue; const p = bs[i].parent; if (p < 0) lq[i].copy(R[i]); else lq[i].copy(R[p]).invert().multiply(R[i]); }
     const pel = this.X[0];
     if (this.mirror) {
       for (let i = 0; i < bs.length; i++) { const j = this._mi(i), q = lq[j]; this.bones[i].quaternion.set(q.x, -q.y, -q.z, q.w); }
-      this.bones[0].position.set(-pel.x, pel.y, pel.z); const t = _a.copy(this.palmL); this.palmL.set(-this.palmR.x, this.palmR.y, this.palmR.z); this.palmR.set(-t.x, t.y, t.z); this.batP.x *= -1; const b = this.batQ; b.set(b.x, -b.y, -b.z, b.w);
+      this.bones[0].position.set(-pel.x, pel.y, pel.z); const t = _a.copy(this.palmL); this.palmL.set(-this.palmR.x, this.palmR.y, this.palmR.z); this.palmR.set(-t.x, t.y, t.z); t.copy(this.holdL); this.holdL.set(-this.holdR.x, this.holdR.y, this.holdR.z); this.holdR.set(-t.x, t.y, t.z); this.batP.x *= -1; const b = this.batQ; b.set(b.x, -b.y, -b.z, b.w);
     } else { for (let i = 0; i < bs.length; i++) this.bones[i].quaternion.copy(lq[i]); this.bones[0].position.copy(pel); }
     if (this.bat) { this.bat.position.copy(this.batP); this.bat.quaternion.copy(this.batQ); }
   }

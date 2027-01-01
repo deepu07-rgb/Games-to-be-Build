@@ -99,6 +99,11 @@ for name, was in js['parts'].items():
             n = idx.get(e.group)
             if n in bones: full[v.index, bones[n]] += e.weight
             elif e.weight > 0: other.add(n)
+    for s in 'lr':  # a file made when all four fingers shared two bones: each point goes to the finger it lies on
+        sh = [i for i, n in idx.items() if n in (f'fing1_{s}', f'fing2_{s}', f'thumb_{s}')]; own = [i for n, i in bones.items() if n[:-3] in ('thumb', 'index', 'middle', 'ring', 'little') and n[-1] == s]
+        if sh:
+            old_w = np.zeros(nv); [old_w.__setitem__(v.index, sum(e.weight for e in v.groups if e.group in sh)) for v in ob.data.vertices]; at = np.flatnonzero(old_w > 0); o = Old(name); I, F, D = o.near(g['co'][at]); w = (o.W[I] * F).sum(1)[:, own]
+            full[np.ix_(at, own)] += w / np.maximum(w.sum(1, keepdims=True), 1e-6) * old_w[at, None]; other -= {idx[i] for i in sh}
     if other: warn.append(f'{name}: these vertex groups are not bones in the game and were left out: {", ".join(sorted(other)[:8])}')
     bare = np.flatnonzero(full.sum(1) < 1e-4); kb = ob.data.shape_keys.key_blocks if ob.data.shape_keys else {}; want = BUILDS + (FACES if 'F' in was else []); lack = [k for k in want if k not in kb]
     if len(bare) or lack:
@@ -107,7 +112,7 @@ for name, was in js['parts'].items():
         if len(bare): full[bare] = (o.W[I] * F).sum(1)[bare]; warn.append(f'{name}: {len(bare)} points had no bones, so they follow the same bones as the old mesh')
         if lack: lack = {k: (o.K[k][I] * F).sum(1) for k in lack}; warn.append(f'{name}: body and face shapes were copied from the old mesh')
     J = np.argsort(-full, 1, kind='stable')[:, :4]; W = np.take_along_axis(full, J, 1)
-    if name in ('hands', 'lo_hands') and not (full[:, bones['thumb_l']].any() and full[:, bones['thumb_r']].any()): stop.append(f'{name}: both thumbs must be attached to thumb_l and thumb_r')
+    if name in ('hands', 'lo_hands') and not all(full[:, bones[b + s]].any() for b in ('thumb2_', 'index2_') for s in 'lr'): stop.append(f'{name}: some fingers are not attached to their bones. Remove its vertex groups, and the script will copy them from the old hands')
     W = W / np.maximum(W.sum(1, keepdims=True), 1e-6); J = np.where(W > 0, J, 0)
     key = np.concatenate([g['vi'][:, None], np.round(g['N'] * 120), np.round(g['U'] * 65535), np.round(g['A'] * 255), g['mi'][:, None], np.sign(g['T'][:, 3:])], 1).astype(int)
     _, first, I = np.unique(key, axis=0, return_index=True, return_inverse=True); I = I.ravel(); v = g['vi'][first]; n = len(first)
@@ -130,7 +135,7 @@ if stop:
     for s in stop: print('STOP ', s)
     print('\nNothing was changed in the game. Fix the lines marked STOP and run this again.'); sys.stdout.flush(); os._exit(1)
 out = os.path.join(HERE, 'player_export.json')
-json.dump({'parts': parts, 'headC': js['headC'], 'headR': js['headR']}, open(out, 'w'))
+json.dump({'parts': parts, 'bones': sk['bones'], 'headC': js['headC'], 'headR': js['headR']}, open(out, 'w'))
 if not os.path.exists(os.path.join(HERE, 'body.backup.json')): shutil.copy(body, os.path.join(HERE, 'body.backup.json'))
 sys.argv = ['pack_body.py', out, skel, body]
 exec(compile(open(os.path.join(HERE, '..', 'pack_body.py')).read(), 'pack_body.py', 'exec'), {'__name__': '__main__'})

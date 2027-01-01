@@ -84,7 +84,7 @@ class Actor {
     this.draw(cam, dt); P[9] = h0;
   }
   draw(cam) { const D = Math.hypot(cam.position.x - this.x, cam.position.z - this.z) * (cam.fov / 40); const far = this.far && D > [13, 19, 27][this.g.q]; const gm = far ? this.far : this.geo; if (this.rig.mesh.geometry !== gm) this.rig.mesh.geometry = gm; this.rig.mesh.castShadow = this.g.q > 0 && D < 60; this.frame++; if (D > 45 && this.frame % 2 && !this.g.rep) return; this.rig.solve(this.anim.P); }
-  hand(out, right = true) { const p = right ? this.rig.palmR : this.rig.palmL; out.copy(p).multiplyScalar(this.s); const c = Math.cos(this.yaw), s = Math.sin(this.yaw), x = out.x * c + out.z * s, z = -out.x * s + out.z * c; return out.set(x + this.x, out.y, z + this.z); }
+  hand(out, right = true, ball = false) { const r = this.rig, p = ball ? (right ? r.holdR : r.holdL) : right ? r.palmR : r.palmL; out.copy(p).multiplyScalar(this.s); const c = Math.cos(this.yaw), s = Math.sin(this.yaw), x = out.x * c + out.z * s, z = -out.x * s + out.z * c; return out.set(x + this.x, out.y, z + this.z); }
   head(out) { const h = this.rig.X[this.g.model.bi.head]; const m = this.rig.mirror ? -1 : 1; out.set(h.x * m, h.y + .1, h.z).multiplyScalar(this.s); const c = Math.cos(this.yaw), s = Math.sin(this.yaw), x = out.x * c + out.z * s, z = -out.x * s + out.z * c; return out.set(x + this.x, out.y, z + this.z); }
 }
 
@@ -140,7 +140,7 @@ export class Game {
   }
   wkHit(w, x, d, sp, light) { w.hit(x, d, sp, light); this.rev.push({ t: this.t, w, a: [x, d, sp, light] }); }
   ballStep(dt) {
-    const p = this.play, b = this.ball, m = this.bm; if (!p) { m.visible = false; return; } const pb = p.ball; let sp = 0; m.visible = !this.noBall; if (pb.mode === 'held' && pb.by) { const q = this.map.find(a => a.agent === pb.by); if (q) { const L = q.rig.mirror; q.hand(this.tmp, !L); if (/^catch|^jump|keepTake|dive|stump/.test(q.act)) { q.hand(this.tmp2, L); this.tmp.lerp(this.tmp2, .5); } b.x = this.tmp.x; b.y = this.tmp.y; b.z = this.tmp.z; this.hand = { x: b.x, y: b.y, z: b.z, t: this.t }; } this.tp.length = 0; }
+    const p = this.play, b = this.ball, m = this.bm; if (!p) { m.visible = false; return; } const pb = p.ball; let sp = 0; m.visible = !this.noBall; if (pb.mode === 'held' && pb.by) { const q = this.map.find(a => a.agent === pb.by); if (q) { const L = q.rig.mirror; q.hand(this.tmp, !L, true); if (/^catch|^jump|keepTake|dive|stump/.test(q.act)) { q.hand(this.tmp2, L, true); this.tmp.lerp(this.tmp2, .5); } b.x = this.tmp.x; b.y = this.tmp.y; b.z = this.tmp.z; this.hand = { x: b.x, y: b.y, z: b.z, t: this.t }; } this.tp.length = 0; }
     else { let { x, y, z } = this.snapBall || pb; this.snapBall = null; if (this.hand) { const k = 1 - (this.t - this.hand.t) / .13; if (k > 0 && p.phase !== 'live' || k > 0 && pb.mode === 'throw') { const e = k * k; if (!this.hand.o) this.hand.o = { x: this.hand.x - x, y: this.hand.y - y, z: this.hand.z - z }; x += this.hand.o.x * e; y += this.hand.o.y * e; z += this.hand.o.z * e; } } sp = Math.hypot(pb.vx, pb.vy, pb.vz); b.x = x; b.y = Math.max(BR, y); b.z = z; }
     m.position.set(b.x, b.y, b.z); const D = m.position.distanceTo(this.cam.position) * (this.cam.fov / 36); m.scale.setScalar(pb.mode === 'held' ? 1 : cl(D / 11, 1, 5)); m.rotation.x += dt * (p.spin ? 26 : 40); if (p.spin) m.rotation.y += dt * 9; this.trailStep(sp, D);
   }

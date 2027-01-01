@@ -76,10 +76,11 @@ bones=[]; bi={}
 def bone(n,par,h): bi[n]=len(bones); bones.append(dict(name=n,parent=bi.get(par,-1),head=[float(x) for x in h]))
 bone('pelvis',None,J('joint-pelvis')); bone('spine1','pelvis',J('joint-spine-4')); bone('spine2','spine1',J('joint-spine-3')); bone('spine3','spine2',J('joint-spine-2'))
 bone('neck','spine3',J('joint-neck')); bone('head','neck',J('joint-head'))
-kn=lambda s,k:np.mean([J(f'joint-{s}-finger-{f}-{k}') for f in (2,3,4,5)],0)
+FING=('thumb','index','middle','ring','little')
 for s in 'lr':
     bone('clav_'+s,'spine3',J(f'joint-{s}-clavicle')); bone('uarm_'+s,'clav_'+s,J(f'joint-{s}-shoulder')); bone('farm_'+s,'uarm_'+s,J(f'joint-{s}-elbow')); bone('hand_'+s,'farm_'+s,J(f'joint-{s}-hand'))
-    bone('fing1_'+s,'hand_'+s,kn(s,1)); bone('fing2_'+s,'fing1_'+s,kn(s,2)); bone('thumb_'+s,'hand_'+s,J(f'joint-{s}-finger-1-1'))
+    for f,n in enumerate(FING,1):
+        for k in (1,2,3): bone(f'{n}{k}_{s}',f'{n}{k-1}_{s}' if k>1 else 'hand_'+s,J(f'joint-{s}-finger-{f}-{k}'))
     bone('thigh_'+s,'pelvis',J(f'joint-{s}-upper-leg')); bone('calf_'+s,'thigh_'+s,J(f'joint-{s}-knee')); bone('foot_'+s,'calf_'+s,J(f'joint-{s}-ankle')); bone('toe_'+s,'foot_'+s,J(f'joint-{s}-foot-1'))
 extra={}
 for s in 'lr':
@@ -96,8 +97,7 @@ def mapb(n):
     s=n[-1]
     for a,b in (('clavicle','clav'),('upperarm','uarm'),('lowerarm','farm'),('hand','hand'),('thigh','thigh'),('calf','calf'),('foot','foot'),('ball','toe')):
         if n.startswith(a): return b+'_'+s
-    if n.startswith('thumb'): return 'thumb_'+s
-    return ('fing1_' if '_01_' in n else 'fing2_')+s
+    n,k,_=n.split('_'); return dict(pinky='little').get(n,n)+k[-1]+'_'+s # index_02_l is index2_l
 BW=np.zeros((len(V),NB))
 for n,l in WJ.items():
     b=bi[mapb(n)]
@@ -423,12 +423,12 @@ def gloves(name,infl,tris,rolls,cuff):
             for f in(2,3,4,5):
                 for k in(1,2,3):
                     a,b=J(f'joint-{s}-finger-{f}-{k}'),J(f'joint-{s}-finger-{f}-{k+1}'); dd=b-a; a2=a+dd*.12+dn*(.010+infl*.6);b2=a+dd*.88+dn*(.010+infl*.6)
-                    v,t=tube([a2-dd*.03,a2,b2,b2+dd*.03],[.004,.0095,.0095,.004],7,up=dn); g.add(v,t,'glove',{('fing1_' if k==1 else 'fing2_')+s:1})
+                    v,t=tube([a2-dd*.03,a2,b2,b2+dd*.03],[.004,.0095,.0095,.004],7,up=dn); g.add(v,t,'glove',{f'{FING[f-1]}{k}_{s}':1})
             for f in(2,3,4,5):
                 a=J(f'joint-{s}-finger-{f}-1'); b=H*.45+a*.55; a2=a+dn*(.012+infl*.6);b2=b+dn*(.014+infl*.6); v,t=tube([b2,b2*.9+a2*.1,b2*.1+a2*.9,a2],[.005,.011,.011,.005],7,up=dn); g.add(v,t,'glove',{'hand_'+s:1})
-            a,b=J(f'joint-{s}-finger-1-2'),J(f'joint-{s}-finger-1-4'); v,t=tube([a+dn*.012,a*.8+b*.2+dn*.012,b+dn*.012],[.005,.011,.006],7,up=dn); g.add(v,t,'glove',{'thumb_'+s:1})
+            a,b=J(f'joint-{s}-finger-1-2'),J(f'joint-{s}-finger-1-4'); v,t=tube([a+dn*.012,a*.8+b*.2+dn*.012,b+dn*.012],[.005,.011,.006],7,up=dn); g.add(v,t,'glove',{'thumb2_'+s:.6,'thumb3_'+s:.4})
         else:
-            a,b,c=J(f'joint-{s}-finger-1-4'),J(f'joint-{s}-finger-2-3'),(J(f'joint-{s}-finger-1-1')+kI)/2; v=[a,b,c,(a+b)/2*.7+c*.3]; g.add(v,[[0,3,2],[3,1,2],[0,2,3],[3,2,1]],'glovetrim',{'hand_'+s:1})
+            a,b,c=J(f'joint-{s}-finger-1-4'),J(f'joint-{s}-finger-2-3'),(J(f'joint-{s}-finger-1-1')+kI)/2; v=[a,b,c,(a+b)/2*.7+c*.3]; web={tuple(np.round(a,5)):{'thumb3_'+s:1},tuple(np.round(b,5)):{'index2_'+s:1},tuple(np.round(c,5)):{'hand_'+s:1}}; g.add(v,[[0,3,2],[3,1,2]],'glovetrim',lambda p:web.get(tuple(np.round(p,5)),{'hand_'+s:.4,'thumb2_'+s:.3,'index1_'+s:.3}))
         E_=J(f'joint-{s}-elbow'); ax=(E_-H)/np.linalg.norm(E_-H); rows=[]; a1=np.cross(ax,dn);a1/=np.linalg.norm(a1)
         for tt,r in((-.012,.036),(.0,.041),(cuff*.5,.045),(cuff,.050),(cuff,.043)): rows.append([H+ax*tt+r*(math.cos(q)*a1*1.02+math.sin(q)*dn*.86) for q in np.arange(14)/14*2*math.pi])
         v,t=grid(rows,True); g.add(v,t,'glovetrim',lambda p:{'hand_'+s:.75,'farm_'+s:.25})
@@ -590,4 +590,5 @@ for n,m in mods.items():
         o['F']=[b64(d,'<f4') for d in m['D'][2:]]
         if n in('head','lo_head'): bn=normals(m,m['P']); o['FN']=[b64(normals(m,m['P']+d)-bn,'<f4') for d in m['D'][2:]]
     out[n]=o; tot+=len(m['T'])
-json.dump(dict(parts=out,faces=[f[0] for f in FACES],headC=HC.tolist(),headR=HR.tolist()),open(OUT+'player_export.json','w')); log('done',tot,'triangles')
+bl=[[b['name'],b['parent'],[x-y for x,y in zip(b['head'],bones[b['parent']]['head'] if b['parent']>=0 else (0,0,0))]] for b in bones]
+json.dump(dict(parts=out,bones=bl,faces=[f[0] for f in FACES],headC=HC.tolist(),headR=HR.tolist()),open(OUT+'player_export.json','w')); log('done',tot,'triangles')

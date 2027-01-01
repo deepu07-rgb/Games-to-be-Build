@@ -27,9 +27,10 @@ if __name__ == '__main__':
     js = json.load(open(f))
     raw = lambda s, t, c: np.frombuffer(base64.b64decode(s), t).reshape(-1, c)
     W = {}
+    nb = 1 + max(int(raw(p['J'], '<i4', 4).max()) for p in js['parts'].values())
     for k, p in js['parts'].items():
         j, w = raw(p['J'], '<i4', 4), raw(p['W'], '<f4', 4)
-        m = np.zeros((len(j), 28))
+        m = np.zeros((len(j), nb))
         for c in range(4):
             np.add.at(m, (np.arange(len(j)), j[:, c]), w[:, c])
         W[k] = m

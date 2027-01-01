@@ -8,9 +8,10 @@ class Limb:
 	var uarm: int
 	var farm: int
 	var hand: int
-	var fing1: int
-	var fing2: int
-	var thumb: int
+	var fingers: Array = []          ## per finger: b = its three bones, ax = the axis it bends about, sp = how far it stands off the middle finger
+	var thumb: PackedInt32Array
+	var dorsal: Vector3
+	var aim := {}                    ## hand shape -> turns of the three thumb bones
 	var thigh: int
 	var calf: int
 	var foot: int
@@ -32,7 +33,36 @@ class Limb:
 	var q_t: Quaternion
 	var q_c: Quaternion
 	var wr: Quaternion
-	var tuck: Quaternion             ## lays the thumb across closed fingers
+	var hold: Vector3                ## middle of a ball held in the palm
+
+## Hand shapes, the same as HAND in the browser version's js/rig.js. bend: radians for index, middle, ring and little finger, knuckle first.
+## close: how far the fingers come together. thumb: where its bones point, as [along the fingers, to the palm, to the index side].
+const HAND := {
+	"open": {
+		"bend": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], "close": 0,
+		"thumb": [],
+	},
+	"loose": {
+		"bend": [[0.10, 0.22, 0.12], [0.17, 0.29, 0.16], [0.23, 0.35, 0.20], [0.28, 0.38, 0.22]], "close": 0.60,
+		"thumb": [[0.74, 0.30, 0.60], [0.90, 0.30, 0.32], [0.94, 0.32, 0.10]],
+	},
+	"ball": {
+		"bend": [[0.34, 0.48, 0.30], [0.34, 0.50, 0.30], [0.50, 0.78, 0.45], [0.62, 0.90, 0.50]], "close": 0.45,
+		"thumb": [[0.66, 0.62, 0.42], [0.72, 0.66, 0.16], [0.84, 0.52, -0.10]],
+	},
+	"fist": {
+		"bend": [[1.22, 1.62, 0.90], [1.28, 1.66, 0.95], [1.32, 1.66, 0.95], [1.34, 1.62, 0.95]], "close": 0.95,
+		"thumb": [[0.84, 0.50, 0.26], [0.60, 0.34, -0.72], [0.16, -0.04, -0.98]],
+	},
+	"bat": {
+		"bend": [[0.78, 1.10, 0.60], [0.88, 1.18, 0.65], [0.95, 1.20, 0.65], [1.0, 1.15, 0.65]], "close": 0.80,
+		"thumb": [[0.72, 0.62, 0.32], [0.56, 0.52, -0.64], [0.22, 0.06, -0.97]],
+	},
+	"point": {
+		"bend": [[-0.05, -0.12, -0.10], [1.28, 1.66, 0.95], [1.32, 1.66, 0.95], [1.34, 1.62, 0.95]], "close": 0.80,
+		"thumb": [[0.84, 0.52, 0.20], [0.58, 0.36, -0.72], [0.16, -0.02, -0.98]],
+	},
+}
 
 static var limbs: Array[Limb] = []
 static var spine: PackedInt32Array
@@ -46,6 +76,10 @@ var bat_pos := Vector3.ZERO
 var bat_rot := Quaternion.IDENTITY
 var palm_l := Vector3.ZERO
 var palm_r := Vector3.ZERO
+var hold_l := Vector3.ZERO
+var hold_r := Vector3.ZERO
+var _is_finger := PackedByteArray()
+var _shape := [Vector3(-1, 0, 0), Vector3(-1, 0, 0)]
 var head_pos := Vector3(0, 1.6, 0)
 var _r: Array[Quaternion] = []       ## posed world rotation of each bone
 var _x := PackedVector3Array()       ## posed head position of each bone
@@ -70,6 +104,13 @@ func _init(m: PlayerModel) -> void:
 	_r.resize(m.bones.size())
 	_l.resize(m.bones.size())
 	_x.resize(m.bones.size())
+	_is_finger.resize(m.bones.size())
+	for l in limbs:
+		for i in l.thumb:
+			_is_finger[i] = 1
+		for f in l.fingers:
+			for i in f.b:
+				_is_finger[i] = 1
 
 static func _measure(m: PlayerModel) -> void:
 	spine = PackedInt32Array([m.bi.pelvis, m.bi.spine1, m.bi.spine2, m.bi.spine3, m.bi.neck, m.bi.head])
@@ -77,7 +118,7 @@ static func _measure(m: PlayerModel) -> void:
 		var d: Dictionary = m.limb[s]
 		var l := Limb.new()
 		l.clav_i = m.bi["clav_" + s]
-		for k in ["uarm", "farm", "hand", "fing1", "fing2", "thumb", "thigh", "calf", "foot", "toe"]:
+		for k in ["uarm", "farm", "hand", "thigh", "calf", "foot", "toe"]:
 			l.set(k, m.bi[k + "_" + s])
 		for k in ["la", "lb", "lt", "lc", "clav", "df", "fd", "palm", "curl", "wc", "wr"]:
 			l.set(k, d[k])
@@ -87,20 +128,61 @@ static func _measure(m: PlayerModel) -> void:
 		l.q_h = d.qH
 		l.q_t = d.qT
 		l.q_c = d.qC
-		# the thumb's own direction, from the middle of its skin
-		var h: Dictionary = m.parts.hands
-		var mid := Vector3.ZERO
-		var n := 0.0
-		for v in h.p0.size():
-			for j in 4:
-				if h.bones[v * 4 + j] == l.thumb:
-					mid += h.p0[v] * h.weights[v * 4 + j]
-					n += h.weights[v * 4 + j]
-		var td: Vector3 = (mid / n - m.bones[l.thumb].head).normalized()
-		var palmward := (l.palm - l.fd * l.palm.dot(l.fd)).normalized()
-		var out := (td - l.fd * td.dot(l.fd) - palmward * td.dot(palmward)).normalized()
-		l.tuck = Quaternion(td, (l.fd * 0.25 - out * 0.7 + palmward * 0.65).normalized())
+		_measure_hand(l, s, m)
 		limbs.append(l)
+
+static func _measure_hand(l: Limb, s: String, m: PlayerModel) -> void:
+	var at := func(f: int, k: int) -> Vector3:
+		var q = m.points["f%d%d_%s" % [f, k, s]]
+		return q if q is Vector3 else Vector3(q[0], q[1], q[2])
+	var d = m.points["dorsal_" + s]
+	var dn: Vector3 = (d if d is Vector3 else Vector3(d[0], d[1], d[2])).normalized()
+	var fd := (l.fd - dn * l.fd.dot(dn)).normalized()
+	var side: Vector3 = at.call(2, 1) - at.call(5, 1)
+	side -= dn * side.dot(dn)
+	side = (side - fd * side.dot(fd)).normalized()
+	var mid: Vector3 = at.call(3, 4) - at.call(3, 1)
+	mid = (mid - dn * mid.dot(dn)).normalized()
+	l.dorsal = dn
+	l.hold = l.palm - dn * 0.017 + fd * 0.010
+	for i in 4:
+		var n: String = ["index", "middle", "ring", "little"][i]
+		var dir: Vector3 = (at.call(i + 2, 4) - at.call(i + 2, 1)).normalized()
+		var flat := (dir - dn * dir.dot(dn)).normalized()
+		l.fingers.append({ "b": [1, 2, 3].map(func(k): return m.bi["%s%d_%s" % [n, k, s]]), "ax": dir.cross(-dn).normalized(),
+			"sp": atan2(mid.cross(flat).dot(dn), mid.dot(flat)) })
+	for k in [1, 2, 3]:
+		l.thumb.append(m.bi["thumb%d_%s" % [k, s]])
+	for k in HAND:
+		var turns: Array[Quaternion] = []
+		for i in 3:
+			var t: Array = HAND[k].thumb
+			turns.append(Quaternion((at.call(1, i + 2) - at.call(1, i + 1)).normalized(), (fd * t[i][0] - dn * t[i][1] + side * t[i][2]).normalized()) if t else Quaternion.IDENTITY)
+		l.aim[k] = turns
+
+## Turns of the finger bones inside the hand. They depend on the shape only, so they are kept until it changes.
+## c: 0 open, .35 hanging loose, .8 holding a ball, 1 fist. w: on the bat. pt: index finger pointing.
+func _fingers(h: int, l: Limb, c: float, w: float, pt: float) -> void:
+	c = clampf(c, 0.0, 1.0)
+	var now := Vector3(c, w, pt)
+	if (now - _shape[h]).abs().dot(Vector3.ONE) < 0.002:
+		return
+	_shape[h] = now
+	var a := "open" if c < 0.35 else "loose" if c < 0.8 else "ball"
+	var b := "loose" if c < 0.35 else "ball" if c < 0.8 else "fist"
+	var t := smoothstep(0.0, 1.0, c / 0.35 if c < 0.35 else (c - 0.35) / 0.45 if c < 0.8 else (c - 0.8) / 0.2)
+	var mix := func(f: Callable) -> float: return lerpf(lerpf(lerpf(f.call(HAND[a]), f.call(HAND[b]), t), f.call(HAND.bat), w), f.call(HAND.point), pt)
+	var close: float = mix.call(func(s): return s.close)
+	for i in 4:
+		var f: Dictionary = l.fingers[i]
+		for j in 3:
+			_l[f.b[j]] = Quaternion(f.ax, mix.call(func(s): return s.bend[i][j]))
+		_l[f.b[0]] = Quaternion(l.dorsal, -f.sp * close) * _l[f.b[0]]
+	var before := Quaternion.IDENTITY
+	for j in 3:
+		var q: Quaternion = l.aim[a][j].slerp(l.aim[b][j], t).slerp(l.aim.bat[j], w).slerp(l.aim.point[j], pt)
+		_l[l.thumb[j]] = before.inverse() * q
+		before = q
 
 ## Orthonormal frame with x along a and z along a x b.
 static func _frame(a: Vector3, b: Vector3) -> Quaternion:
@@ -209,19 +291,13 @@ func _arm(p: PackedFloat32Array, l: Limb, left: bool, chest: Quaternion, bx: Vec
 	_r[l.farm] = rf
 	_x[l.hand] = rf * model.off[l.hand] + _x[l.farm]
 	_r[l.hand] = q
-	var c0 := clampf(p[45] if left else p[46], 0.0, 1.15) # 0 open hand, .35 hanging loose, .8 holding a ball, 1 fist
-	var curl := (0.02 + 0.74 * pow(c0 / 0.7, 2.2) if c0 < 0.7 else 0.20 + 0.80 * c0) * (1.0 - w) + 1.05 * w
-	var fist := smoothstep(0.6, 1.0, p[45] if left else p[46]) * (1.0 - w) # closes fully, thumb over the fingers
-	_child(l.fing1)
-	_r[l.fing1] = q * Quaternion(l.curl, side * (curl * 1.02 + fist * 0.42))
-	_child(l.fing2)
-	_r[l.fing2] = _r[l.fing1] * Quaternion(l.curl, side * (curl * 1.5 + fist * 0.45))
-	_child(l.thumb)
-	_r[l.thumb] = q * Quaternion(l.fd, -side * curl * 0.55).slerp(l.tuck, fist)
+	_fingers(0 if left else 1, l, p[45] if left else p[46], w, p[55] if left else p[56])
 	if left:
 		palm_l = q * l.palm + _x[l.hand]
+		hold_l = q * l.hold + _x[l.hand]
 	else:
 		palm_r = q * l.palm + _x[l.hand]
+		hold_r = q * l.hold + _x[l.hand]
 
 func _leg(p: PackedFloat32Array, l: Limb, left: bool) -> void:
 	var o := 24 if left else 27
@@ -252,6 +328,8 @@ func _leg(p: PackedFloat32Array, l: Limb, left: bool) -> void:
 func _write() -> void:
 	var count := _r.size()
 	for i in count:
+		if _is_finger[i]:
+			continue
 		var pa := model.parent[i]
 		_l[i] = _r[i] if pa < 0 else _r[pa].inverse() * _r[i]
 	if mirrored:
@@ -260,6 +338,9 @@ func _write() -> void:
 			skeleton.set_bone_pose_rotation(i, Quaternion(q.x, -q.y, -q.z, q.w))
 		var pel := _x[0]
 		skeleton.set_bone_pose_position(0, Vector3(-pel.x, pel.y, pel.z))
+		var u := hold_l
+		hold_l = Vector3(-hold_r.x, hold_r.y, hold_r.z)
+		hold_r = Vector3(-u.x, u.y, u.z)
 		var t := palm_l
 		palm_l = Vector3(-palm_r.x, palm_r.y, palm_r.z)
 		palm_r = Vector3(-t.x, t.y, t.z)
