@@ -32,6 +32,7 @@ class Limb:
 	var q_t: Quaternion
 	var q_c: Quaternion
 	var wr: Quaternion
+	var tuck: Quaternion             ## lays the thumb across closed fingers
 
 static var limbs: Array[Limb] = []
 static var spine: PackedInt32Array
@@ -50,7 +51,7 @@ var _r: Array[Quaternion] = []       ## posed world rotation of each bone
 var _x := PackedVector3Array()       ## posed head position of each bone
 var _l: Array[Quaternion] = []
 
-func _init(m: PlayerModel, mat: Material) -> void:
+func _init(m: PlayerModel) -> void:
 	model = m
 	m.prepare()
 	if limbs.is_empty():
@@ -66,7 +67,6 @@ func _init(m: PlayerModel, mat: Material) -> void:
 	skeleton.add_child(body)
 	body.skin = m.skin
 	body.skeleton = NodePath("..")
-	body.material_override = mat
 	_r.resize(m.bones.size())
 	_l.resize(m.bones.size())
 	_x.resize(m.bones.size())
@@ -87,6 +87,19 @@ static func _measure(m: PlayerModel) -> void:
 		l.q_h = d.qH
 		l.q_t = d.qT
 		l.q_c = d.qC
+		# the thumb's own direction, from the middle of its skin
+		var h: Dictionary = m.parts.hands
+		var mid := Vector3.ZERO
+		var n := 0.0
+		for v in h.p0.size():
+			for j in 4:
+				if h.bones[v * 4 + j] == l.thumb:
+					mid += h.p0[v] * h.weights[v * 4 + j]
+					n += h.weights[v * 4 + j]
+		var td: Vector3 = (mid / n - m.bones[l.thumb].head).normalized()
+		var palmward := (l.palm - l.fd * l.palm.dot(l.fd)).normalized()
+		var out := (td - l.fd * td.dot(l.fd) - palmward * td.dot(palmward)).normalized()
+		l.tuck = Quaternion(td, (l.fd * 0.25 - out * 0.7 + palmward * 0.65).normalized())
 		limbs.append(l)
 
 ## Orthonormal frame with x along a and z along a x b.
@@ -197,12 +210,13 @@ func _arm(p: PackedFloat32Array, l: Limb, left: bool, chest: Quaternion, bx: Vec
 	_x[l.hand] = rf * model.off[l.hand] + _x[l.farm]
 	_r[l.hand] = q
 	var curl := (0.20 + 0.80 * clampf(p[45] if left else p[46], 0.0, 1.15)) * (1.0 - w) + 1.05 * w
+	var fist := smoothstep(0.6, 1.0, p[45] if left else p[46]) * (1.0 - w) # closes fully, thumb over the fingers
 	_child(l.fing1)
-	_r[l.fing1] = q * Quaternion(l.curl, side * curl * 1.02)
+	_r[l.fing1] = q * Quaternion(l.curl, side * (curl * 1.02 + fist * 0.42))
 	_child(l.fing2)
-	_r[l.fing2] = _r[l.fing1] * Quaternion(l.curl, side * curl * 1.5)
+	_r[l.fing2] = _r[l.fing1] * Quaternion(l.curl, side * (curl * 1.5 + fist * 0.45))
 	_child(l.thumb)
-	_r[l.thumb] = q * Quaternion(l.fd, -side * curl * 0.55)
+	_r[l.thumb] = q * Quaternion(l.fd, -side * curl * 0.55).slerp(l.tuck, fist)
 	if left:
 		palm_l = q * l.palm + _x[l.hand]
 	else:

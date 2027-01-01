@@ -8,9 +8,9 @@ signal event(e: Dictionary)          ## match events, passed on to the referee, 
 const REC := 720                     ## frames of replay memory
 
 var model: PlayerModel = load("res://assets/player/player_model.res")
-var detail: Texture2D = load("res://assets/player/player_detail.webp")
-var normal: Texture2D = load("res://assets/player/player_normal.webp")
 var player_shader: Shader = load("res://shaders/player.gdshader")
+var hair_shader: Shader = load("res://shaders/hair.gdshader")
+var player_tex := {}                 ## skin_mask, cloth, knit, bits and the skin photographs
 
 var cam := Camera3D.new()
 var lens := CameraAttributesPractical.new()
@@ -66,6 +66,8 @@ var _venue_args := []
 var _res := 1.0
 
 func _ready() -> void:
+	for n in ["skin_mask", "cloth", "knit", "bits", "skin_sa", "skin_sb", "skin_af", "skin_ag", "skin_eu"]:
+		player_tex[n] = load("res://assets/player/%s.webp" % n)
 	add_child(stadium)
 	add_child(cam)
 	cam.near = 0.12
@@ -170,15 +172,15 @@ func set_quality(q: int) -> void:
 	env.ssao_intensity = 2.2
 	env.ssao_light_affect = 0.15
 	env.glow_enabled = q > 0 and not mobile # the phone renderer has too little range: white clothes would shine
-	env.glow_intensity = 0.35
+	env.glow_intensity = 0.25
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.15
+	env.glow_hdr_threshold = 3.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.25
-	env.adjustment_contrast = 1.18
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.14
 	_res = 1.0
 	vp.scaling_3d_scale = 1.0
 	_venue_key = ""
@@ -496,11 +498,11 @@ func _lens(first: bool) -> void:
 	var near := mode in ["close", "fixed", "pair"]
 	var d := maxf(1.5, Vector2(cam.position.x - focus.x, cam.position.z - focus.z).length())
 	fill.look_at_from_position(cam.position + Vector3(0, 2.2, 0), _cl)
-	fill.light_energy = (0.42 + 0.2 * stadium.light.get("night", 0.0)) * (1.0 if near else 0.6)
+	fill.light_energy = (0.30 + 0.12 * stadium.light.get("night", 0.0)) * (1.0 if near else 0.6)
 	sun.directional_shadow_max_distance = d + (12.0 if near else 26.0)
 	sun.directional_shadow_split_1 = 0.55 if near else 0.6
 	# only the far background goes soft; the players in front always stay sharp
-	var blur := 0.075 if near else 0.0 if mode == "follow" else 0.02
+	var blur := 0.045 if near else 0.0 if mode == "follow" else 0.008
 	# with smoothed edges the blur only reads depth correctly when ambient occlusion is on, so they go together
 	lens.dof_blur_far_enabled = stadium.environment.ssao_enabled and blur > 0.0
 	lens.dof_blur_far_distance = 38.0 if mode == "bat" else 56.0 if mode == "bowl" else d * 1.5 + 2.0

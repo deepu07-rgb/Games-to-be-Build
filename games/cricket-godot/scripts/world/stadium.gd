@@ -3,9 +3,9 @@ extends Node3D
 ## The ground: turf, pitch, rope, boards, stands with crowd, sight screens, scoreboard, sky and light.
 
 const LIGHTS := { # sun, ambient strength, exposure, and how bright the photographed sky and rendered stands are
-	"day": { "sun": "fff1da", "sun_e": 1.40, "pos": Vector3(-38, 62, -34), "fog": "c3d3e2", "exp": 1.35, "night": 0.0, "env": 1.8, "sky": "sky_day", "level": 0.80, "gain": 1.12, "ground": "56702c" },
-	"dusk": { "sun": "ffb47a", "sun_e": 1.27, "pos": Vector3(-62, 24, 30), "fog": "a99aa8", "exp": 1.2, "night": 0.55, "env": 1.9, "sky": "sky_dusk", "level": 0.75, "gain": 1.0, "ground": "3c4a22" },
-	"night": { "sun": "f1f5ff", "sun_e": 1.34, "pos": Vector3(-34, 58, 30), "fog": "141b28", "exp": 1.15, "night": 1.0, "env": 1.45, "sky": "", "level": 1.0, "gain": 0.82, "ground": "30431a" },
+	"day": { "sun": "fff1da", "sun_e": 2.5, "pos": Vector3(-54, 54, 16), "fog": "c3d3e2", "exp": 1.08, "night": 0.0, "env": 1.3, "sky": "sky_day", "level": 0.80, "gain": 1.12, "ground": "56702c" },
+	"dusk": { "sun": "ffb47a", "sun_e": 2.3, "pos": Vector3(-62, 24, 30), "fog": "a99aa8", "exp": 1.15, "night": 0.55, "env": 1.55, "sky": "sky_dusk", "level": 0.75, "gain": 1.0, "ground": "3c4a22" },
+	"night": { "sun": "f1f5ff", "sun_e": 2.0, "pos": Vector3(-34, 58, 30), "fog": "141b28", "exp": 1.12, "night": 1.0, "env": 1.05, "sky": "", "level": 1.0, "gain": 0.82, "ground": "30431a" },
 }
 # fictional sponsors only
 const SPONSORS := [

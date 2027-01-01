@@ -24,6 +24,7 @@ The cricket game from `games/cricket`, rebuilt as a native Godot 4.5 project for
 - `scripts/game/`: match flow, sound, saving, the app itself.
 - `scripts/ui/`: menus, score panel, scorecards, field map, player editor.
 - `scripts/world/`, `scripts/anim/`, `shaders/`: ground, cameras, replays, celebrations, players and their movement.
+- `tools/make_player.py`, `tools/build_player.gd`: build the players (seven faces, hair, kit, gear and their textures) with Blender's Python module and put them into `assets/player/`. How to run them is written at the top of each file.
 - Teams and players: `scripts/logic/data.gd`. Changes made inside the game are saved in Godot's user data folder.
 
 ## Make the builds

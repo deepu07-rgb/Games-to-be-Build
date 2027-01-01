@@ -35,6 +35,7 @@ void fragment() {
 		a = mix(a, textureGrad(loud, t - vec2(0., bob * step(.02, on)), gx, gy), on);
 	}
 	vec3 k = a.rgb / max(a.a, .02) * gain * 1.5;
+	k = mix(vec3(dot(k, vec3(.25, .65, .1))), k, .74); // distance and haze take the edge off colours
 	k *= 1. + smoothstep(1.25, 1.5, max(k.r, max(k.g, k.b))) * 3. * night;
 	k += 4. * step(.99965, h(floor(vec2(u * 1500., v * 110.)) + floor(time * 7.) * 3.1)) * step(v, .80) * step(.16, v) * (.25 + cheer) * step(.4, night); // phone flashes
 	ALBEDO = k;

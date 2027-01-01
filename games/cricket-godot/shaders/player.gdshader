@@ -1,8 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Skin, hair, kit and equipment for one player in a single material. The mesh carries its unposed position and part number.
-uniform sampler2D detail : filter_linear_mipmap_anisotropic;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+// Skin, kit and equipment for one player in a single material. The mesh carries its unposed position and part number,
+// how much sky each point sees and how close it is to a hem.
+uniform sampler2D skin_photo : source_color, filter_linear_mipmap_anisotropic; // evened out so that the average is .35
+uniform sampler2D skin_mask : filter_linear_mipmap_anisotropic;  // pores and creases, beard, scalp
+uniform sampler2D cloth : filter_linear_mipmap_anisotropic;      // folds of shirt and trousers, and their shade
+uniform sampler2D knit : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D bits : source_color, filter_linear_mipmap_anisotropic; // the shoe is in here
 uniform sampler2D decal : source_color, filter_linear_mipmap, repeat_disable, hint_default_transparent;
 uniform vec3 cols[19];
 uniform vec3 k2;
@@ -11,10 +15,12 @@ uniform vec3 hair_c;
 uniform float beard = 0.4;
 uniform int pattern = 0;
 uniform bool stripe = false;
+uniform bool blue_eyes = false;
 const float SLEEVE = .195;
 varying vec3 rest;
 varying float rest_nz;
 varying flat float part;
+varying vec2 shade;
 
 float hs3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float ns3(vec3 x) {
@@ -23,7 +29,6 @@ float ns3(vec3 x) {
 	return mix(mix(mix(hs3(i), hs3(i + vec3(1, 0, 0)), f.x), mix(hs3(i + vec3(0, 1, 0)), hs3(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(hs3(i + vec3(0, 0, 1)), hs3(i + vec3(1, 0, 1)), f.x), mix(hs3(i + vec3(0, 1, 1)), hs3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-float gs(vec3 p, vec3 c, vec3 r) { vec3 d = (p - c) / r; return exp(-dot(d, d)); }
 float ed(float d) { float w = fwidth(d) * .75 + 1e-5; return smoothstep(-w, w, d); }
 
 // shirt designs: sides, yoke, sash, fade, pinstripe, centre band
@@ -32,8 +37,11 @@ vec3 kit(vec3 p, vec3 c) {
 	float ta = (ax - .185) * .66 - (p.y - 1.37) * .752;
 	float arm = step(.165, ax) * step(1.10, p.y);
 	float sl = ed(ta + .012 + max(0., 1.30 - p.y) * .4) * arm;
-	if (pattern == 1) {
-		c = mix(c, k2, (1. - sl) * ed(ax - .13) * ed(1.32 - p.y));
+	if (pattern == 1) { // a panel down each side, narrowing to the armpit, with piping
+		float w = mix(.050, .012, smoothstep(.95, 1.30, p.y)), d = abs(p.z - .012 + (p.y - 1.1) * .06) - w;
+		float side = (1. - arm * step(-.02, ta)) * step(.09, ax) * ed(1.335 - p.y);
+		c = mix(c, k2, side * ed(-d));
+		c = mix(c, k3, side * ed(.0028 - abs(d)));
 	} else if (pattern == 2) {
 		float y = p.y + (p.z > 0. ? ax * .35 : 0.);
 		c = mix(c, k2, max(sl, ed(y - 1.300)));
@@ -62,6 +70,7 @@ vec3 kit(vec3 p, vec3 c) {
 void vertex() {
 	rest = CUSTOM0.xyz;
 	part = floor(CUSTOM0.w + .001);
+	shade = CUSTOM1.xy;
 	rest_nz = (CUSTOM0.w - part) * 8. - 1.;
 	if (part < .5 && abs(rest.x) > .165 && rest.y > 1.05) { // keep the upper arm inside the sleeve
 		float ta = (abs(rest.x) - .185) * .66 - (rest.y - 1.37) * .752;
@@ -70,67 +79,85 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 tx = texture(detail, UV).rgb;
 	int pt = int(part + .5);
-	vec3 c = cols[pt];
-	float rough = .8, spec = .5, metal = 0.;
-	if (pt < 2) { // skin: mottling, blood near the surface, shadowed sockets, stubble, a little oil
-		vec3 p = rest, m = vec3(abs(p.x), p.yz);
-		float bd = clamp(tx.b * beard, 0., 1.), dk = 1. - smoothstep(.10, .45, dot(c, vec3(.3, .6, .1)));
-		float mo = ns3(p * 46.) * .55 + ns3(p * 130.) * .3 + ns3(p * 420.) * .15;
-		c *= .86 + .28 * mo;
-		float rd = gs(m, vec3(.045, 1.572, .128), vec3(.026, .024, .04)) * .8 + gs(p, vec3(0., 1.572, .166), vec3(.018, .018, .03)) * .9
-			+ gs(m, vec3(.084, 1.60, .03), vec3(.02, .04, .05)) * .8 + gs(p, vec3(0., 1.515, .14), vec3(.03, .012, .04)) * .3
-			+ step(p.y, 1.09) * step(.42, abs(p.x)) * .35 * ns3(p * 60.);
-		c = mix(c, c * vec3(1.16, .80, .74), clamp(rd, 0., 1.) * mix(.85, .45, dk));
-		float sh = gs(m, vec3(.030, 1.598, .136), vec3(.020, .008, .03)) * .30 + gs(m, vec3(.030, 1.622, .132), vec3(.024, .008, .03)) * .22
-			+ gs(m, vec3(.030, 1.548, .140), vec3(.007, .020, .03)) * .16 + gs(p, vec3(0., 1.527, .150), vec3(.020, .0045, .02)) * .25;
-		c *= 1. - sh;
-		c *= mix(1., tx.r, .92);
-		c = mix(c, hair_c * (.75 + .5 * tx.r), max(tx.g * .96, bd * .80) * (.80 + .35 * mo));
-		float oil = gs(p, vec3(0., 1.66, .13), vec3(.05, .03, .05)) + gs(p, vec3(0., 1.585, .16), vec3(.012, .03, .03));
-		rough = mix(.56 - .12 * clamp(oil, 0., 1.) + .10 * mo, .88, max(tx.g, bd));
-		if (pt == 1) { c = mix(c, cols[0] * vec3(.86, .60, .56), .45); rough = .42 + .2 * mo; }
-		SSS_STRENGTH = .22 * (1. - max(tx.g, bd));
+	vec3 c = cols[pt], nm = vec3(.5, .5, 1.);
+	float rough = .8, spec = .5, metal = 0., ao = shade.x, dist = -VERTEX.z, depth = 1.;
+	if (pt < 2) { // skin: a photograph, in this player's tone
+		vec3 t = texture(skin_photo, UV).rgb / .35;
+		vec4 k = texture(skin_mask, UV);
+		float bd = clamp(k.b * beard * 1.15, 0., 1.), hd = smoothstep(.1, .9, (1. - k.a) * 2.);
+		c *= mix(t, vec3(dot(t, vec3(.33))), .1);
+		c *= mix(1.04, .80, smoothstep(.12, .55, dot(cols[0], vec3(.3, .6, .1))));
+		vec3 hc = hair_c * .8 + cols[0] * .05;
+		c = mix(c, hc, max(bd * .82, hd * .88));
+		float hairy = max(bd, hd);
+		float oil = smoothstep(.035, .0, abs(rest.x)) * smoothstep(1.53, 1.58, rest.y);
+		rough = mix(.50 - .07 * oil, .80, hairy);
+		spec = .45;
+		nm.xy = k.rg;
+		depth = 1.1 * smoothstep(9., 2., dist);
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+		SSS_STRENGTH = .16 * (1. - hairy);
+#endif
+	} else if (pt == 2) { // eye: photograph under a wet surface, shaded by the lid
+		vec3 e = texture(skin_photo, UV + vec2(blue_eyes ? .24740 : 0., 0.)).rgb;
+		c = e * mix(.42, .85, ao);
+		rough = .08;
+		spec = .6;
 	} else if (pt == 5) {
-		c = hair_c * (.55 + tx.r * .95);
-		rough = .62;
-	} else if (pt == 6) { // shirt with name and number
-		float occ = mix(max(tx.r, .88), tx.r, smoothstep(1.02, 1.14, rest.y));
-		c = kit(rest, c) * (.42 + .58 * occ);
-		bool back = rest.z < -.005;
-		vec2 q = vec2((back ? .17 - rest.x : rest.x + .17) / .34, (rest.y - 1.04) / .34);
-		if (abs(rest_nz) > .25 && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
-			vec4 d = texture(decal, vec2((back ? 0. : .5) + q.x * .5, 1. - q.y));
-			c = mix(c, d.rgb * (.42 + .58 * occ), d.a);
+		c = hair_c * (.7 + .6 * ns3(rest * vec3(500., 90., 500.)));
+		rough = .7;
+	} else if (pt == 6 || pt == 8) { // knitted shirt with name and number; trousers
+		vec3 f = texture(cloth, UV).rgb, w = texture(knit, UV * 62.).rgb;
+		float near = smoothstep(5., 1.2, dist), crease = mix(.50, 1.18, f.b);
+		if (pt == 6) {
+			c = kit(rest, c);
+			float hem = (1. - shade.y) * .10; // metres from the open edge
+			bool sleeve = abs(rest.x) > .20 && rest.y < 1.44;
+			if (sleeve) c = mix(c, k3, ed(.016 - (.10 - hem)));
+			else if (rest.y > 1.36) c = mix(c, k3, ed(.014 - (.10 - hem)));
+			if (abs(.10 - hem - (sleeve || rest.y > 1.36 ? .017 : .022)) < .0011) crease *= mix(1., .72, near); // stitching
+			bool back = rest.z < -.005;
+			vec2 q = vec2((back ? .17 - rest.x : rest.x + .17) / .34, (rest.y - 1.04) / .34);
+			if (abs(rest_nz) > .25 && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
+				vec4 d = texture(decal, vec2((back ? 0. : .5) + q.x * .5, 1. - q.y));
+				c = mix(c, d.rgb, d.a * .96);
+			}
+		} else {
+			float t = clamp((.913 - rest.y) / .85, 0., 1.);
+			if (stripe && abs(rest.x) - mix(.108, .195, t) > .03) c = mix(c, k2, ed(.012 - abs(rest.z - .012)));
+			c *= mix(vec3(1.), vec3(.86, .82, .70), smoothstep(.30, .03, rest.y) * .3 * ns3(rest * 34.)); // dust and grass
 		}
-	} else if (pt == 8) {
-		float t = clamp((.913 - rest.y) / .85, 0., 1.);
-		c *= .45 + .55 * tx.r;
-		if (stripe && abs(rest.x) - mix(.108, .195, t) > .05 && abs(rest.z) < .013) c = mix(c, k2, .95);
+		c = mix(vec3(dot(c, vec3(.25, .65, .1))), c, .86);
+		c *= crease * mix(1., .80 + .32 * w.b, near);
+		nm.xy = .5 + (f.rg - .5) * 1.5 + (w.rg - .5) * .5 * near;
+		depth = 1.05;
+		rough = mix(.72, .80, w.b);
+		spec = .28;
+		RIM = .12;
+		RIM_TINT = .9;
 	} else if (pt == 9) {
-		c *= .5 + .5 * tx.r;
-		c = mix(c, k2, step(.5, 1. - smoothstep(.0, .004, abs(rest.y - .045 - rest.z * .10) - .004)));
-		rough = .55;
-	} else if (pt < 5) {
-		rough = .10;
-		float up = smoothstep(1.606, 1.624, rest.y);
-		c *= pt == 2 ? mix(.62, .30, up) : mix(1., .55, up);
-	} else if (pt == 13) { rough = .32; } else if (pt == 14) { rough = .4; metal = .75; } else if (pt == 15) { rough = .62; }
-	if (pt == 6 || pt == 7 || pt == 8 || pt == 11 || pt == 12) { // woven cloth
-		float w = ns3(rest * 34.), f = ns3(rest * 900.) * .5 + ns3(rest * vec3(260., 1300., 260.)) * .5;
-		c *= .93 + .09 * w + .07 * (f - .5) * smoothstep(9., 2., -VERTEX.z);
-		c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .88);
-		if (pt == 8) c *= mix(vec3(1.), vec3(.88, .84, .72), smoothstep(.30, .03, rest.y) * .35 * w);
-		rough = .86;
-		spec = .18;
-		RIM = .22;
-		RIM_TINT = .8;
+		float t = texture(bits, UV).g / .62;
+		c *= .12 + .88 * t * t;
+		c = mix(c, k2, .9 * ed(.010 - abs(rest.y - .050 - rest.z * .12)) * step(-.06, rest.z) * step(rest.z, .09) * step(.3, t));
+		rough = .5;
+	} else if (pt == 7 || pt == 11 || pt == 12) {
+		float w = ns3(rest * 900.);
+		c *= .92 + .16 * w * smoothstep(6., 2., dist);
+		rough = .85;
+		spec = .25;
+	} else if (pt == 13) { rough = .30; } else if (pt == 14) { rough = .38; metal = .8; }
+	else if (pt == 15 || pt == 17) { // soft leather with small scuffs
+		float w = ns3(rest * 38.), f = ns3(rest * 420.);
+		c *= .90 + .12 * w - .10 * smoothstep(.72, .9, f) * smoothstep(8., 2., dist);
+		rough = .52 + .2 * w;
 	}
-	ALBEDO = c;
+	ALBEDO = min(c, vec3(.76)) * mix(.45, 1., ao);
+	AO = ao;
+	AO_LIGHT_AFFECT = .25;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	METALLIC = metal;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	NORMAL_MAP_DEPTH = .85;
+	NORMAL_MAP = nm;
+	NORMAL_MAP_DEPTH = depth;
 }

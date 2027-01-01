@@ -41,6 +41,12 @@ func _pose(name: String, teams: Array) -> void:
 		"face":
 			var a := view.scenes.lineup(t, [t.xi[0]], false, 0.0)
 			view.cut("close", { "a": a[0], "ang": 0.5, "r": 1.6, "y": 1.6, "f": 26.0, "dn": 0.12 })
+		"heads": # faces of players from different teams, without caps
+			view.scenes.lineup(t, t.xi.slice(0, 6), false, 0.0, 0.42, ["bowl", "bowl", "bowl", "bowl", "bowl", "bowl"])
+			for i in 6:
+				var k = teams[[0, 1, 2, 4, 5, 6][i]]
+				view.fielders[i].dress(k.players[i], k, { "white": i == 5, "role": "bowl" })
+			view.cut("fixed", { "p": Vector3(0.5, 1.66, 4.6), "l": Vector3(0, 1.58, 0), "f": 17.0 })
 		"row":
 			view.scenes.lineup(t, t.xi.slice(0, 5), false, 0.0, 0.85, ["field", "bat", "field", "keep", "field"])
 			view.cut("fixed", { "p": Vector3(0.8, 1.45, 6.5), "l": Vector3(0, 0.95, 0), "f": 28.0 })
@@ -48,6 +54,11 @@ func _pose(name: String, teams: Array) -> void:
 			view.scenes.trophy_lift(t, t.xi, t.xi[0], false)
 			for i in 70:
 				view.step(0.03)
+		"joy":
+			var a := view.scenes.lineup(t, t.xi.slice(0, 3), false, 0.0, 1.0, ["bowl", "bowl", "field"])
+			for q in a:
+				q.play("jumpJoy", { "t": q.i * 0.2 })
+			view.cut("fixed", { "p": Vector3(0.5, 1.7, 5.0), "l": Vector3(0, 1.5, 0), "f": 26.0 })
 		"arms":
 			var a := view.scenes.lineup(t, [t.xi[3]], false, 0.0)
 			view.cut("close", { "a": a[0], "ang": 0.9, "r": 1.9, "y": 1.2, "f": 26.0, "dn": 0.75 })

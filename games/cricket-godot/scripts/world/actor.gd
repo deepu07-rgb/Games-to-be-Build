@@ -21,6 +21,7 @@ var hid := false
 var mirror := false
 var anim := Animator.new()
 var mat := ShaderMaterial.new()
+var hair_mat := ShaderMaterial.new()
 var rig: Rig
 var act := ""
 var path = null                      ## scripted walk
@@ -33,7 +34,9 @@ var _key := ""
 var _near: ArrayMesh
 var _far: ArrayMesh
 var _bare := ""
+var _helmeted := ""
 var _build := 0
+var _face := 0
 var _stroke = null
 var _struck := false
 var _frame := 0
@@ -43,9 +46,11 @@ func _init(view, index: int, bat: bool) -> void:
 	i = index
 	is_bat = bat
 	mat.shader = g.player_shader
-	mat.set_shader_parameter("detail", g.detail)
-	mat.set_shader_parameter("normal_tex", g.normal)
-	rig = Rig.new(g.model, mat)
+	for n in ["skin_mask", "cloth", "knit", "bits"]:
+		mat.set_shader_parameter(n, g.player_tex[n])
+	hair_mat.shader = g.hair_shader
+	hair_mat.set_shader_parameter("bits", g.player_tex.bits)
+	rig = Rig.new(g.model)
 	rig.visible = false
 	g.add_child(rig)
 	if bat:
@@ -55,6 +60,21 @@ func _init(view, index: int, bat: bool) -> void:
 static func lin(c) -> Vector3:
 	var k := Color(c).srgb_to_linear()
 	return Vector3(k.r, k.g, k.b)
+
+## Head shape, skin photograph, eyebrows and hair cut, always the same for the same person.
+static func features(id: String, tone: int, style: int) -> Dictionary:
+	var h := absi(hash(id)) / 7
+	var o: Dictionary
+	if tone < 2:
+		o = { "face": 5 + h % 2, "photo": ["skin_eu", "skin_sb"][h / 2 % 2] }
+	elif tone < 5:
+		o = { "face": h % 3, "photo": ["skin_sa", "skin_sb"][h / 3 % 2] }
+	else:
+		o = { "face": 3 + h % 2, "photo": ["skin_af", "skin_ag"][h / 2 % 2] }
+	o.brow = h / 6 % 3
+	o.hair = ",hair1" if style else [",hair0", ",hair0", ""][h / 18 % 3] # the last is cropped short: only the painted scalp
+	o.blue = tone < 2 and h / 36 % 2 == 0
+	return o
 
 static func contrast(a, b) -> float:
 	return lin(a).distance_to(lin(b))
@@ -73,10 +93,15 @@ func dress(who, team, o: Dictionary) -> void:
 	var mods: String
 	var far := ""
 	_bare = ""
+	var who_id: String = who.id if who else "ump%d" % o.get("n", 0)
+	var tone: int = who.look.tone if who else (1 if o.get("n", 0) % 2 else 4)
+	var F := features(who_id, tone, who.look.style if who else 0)
+	_face = F.face
+	var brow := "/brow%d,lashes" % F.brow
 	if not who:
 		var k: int = o.get("n", 0) % 2
-		L = { "skin": Data.SKIN[1 if k else 4], "hair": "8a8a88", "shirt": "f2f0e8" if white else "c9dbe6", "k2": "1c2430", "k3": "1c2430", "trouser": "1b2027", "cap": "efe8d6", "beard": 0.0 if k else 0.5, "shoe": "22252a" }
-		mods = PlayerModel.KIT.fielder + ",hat"
+		L = { "skin": Data.SKIN[tone], "hair": "8a8a88", "shirt": "f2f0e8" if white else "c9dbe6", "k2": "1c2430", "k3": "1c2430", "trouser": "1b2027", "cap": "efe8d6", "beard": 0.0 if k else 0.5, "shoe": "22252a" }
+		mods = PlayerModel.KIT.fielder + ",collar,hat" + brow
 		far = PlayerModel.KIT.far + ",hat"
 		s = 0.99
 		_build = 1
@@ -96,33 +121,43 @@ func dress(who, team, o: Dictionary) -> void:
 			"pat": 0 if white else K.pat, "beard": l.beard, "stripe": not white, "pad": "f4f4f0" if white else K.shirt,
 			"padtrim": "e2e2dc" if white else K.k2, "glove": "f4f4f0", "glovetrim": K.k2, "shoe": "f4f4f2",
 		}
-		var hair := "hairFull" if l.style else "hairShort"
+		var hair: String = brow + F.hair
+		var collar := ",collar" if white else ""
 		var cov := int(who.num) % 5
 		if role == "bat":
-			mods = PlayerModel.KIT.batter
-			_bare = mods.replace(",helmet", "") + "," + hair
+			mods = PlayerModel.KIT.batter + collar + brow
+			_helmeted = mods
+			_bare = PlayerModel.KIT.batter.replace(",helmet", "") + collar + hair
 		elif role == "keep":
-			mods = PlayerModel.KIT.keeper + (",helmet" if o.get("up") else ",cap")
+			mods = PlayerModel.KIT.keeper + collar + (",helmet" + brow if o.get("up") else ",cap" + brow)
 		else:
-			var hd := hair
+			var hd := ""
 			if role != "bowl":
 				if white:
 					hd = "hat" if cov < 3 else "cap"
 				else:
-					hd = "cap" if cov < 2 else "hat" if cov == 2 else hair
-			mods = PlayerModel.KIT.fielder + "," + hd
-			far = PlayerModel.KIT.far + "," + (hd if hd in ["cap", "hat"] else "lo_hairShort")
+					hd = "cap" if cov < 2 else "hat" if cov == 2 else ""
+			mods = PlayerModel.KIT.fielder + collar + ("," + hd + brow if hd else hair)
+			far = PlayerModel.KIT.far + ("," + hd if hd else ",lo_hair" if F.hair else "")
 		s = l.h
 		_build = l.build
 		mirror = who.hand == "L" if role == "bat" else who.throwArm == "L"
 		var ink = K.shirt if white else (("14202b" if contrast(K.shirt, "ffffff") < 0.7 else "ffffff") if alt else K.ink)
 		g.decal("%s|%s|%s|%s" % [who.id, who.get("rev", 0), white, alt], who.name.split(" ")[-1], who.num, team.code, Color(ink), Color("f3f0e4" if white else K.k2), mat)
 	_colour(L)
-	_near = g.model.mesh(mods, _build)
-	_far = g.model.mesh(far, _build) if far else null
-	rig.body.mesh = _near
+	mat.set_shader_parameter("skin_photo", g.player_tex[F.photo])
+	mat.set_shader_parameter("blue_eyes", F.blue)
+	_near = g.model.mesh(mods, _build, _face)
+	_far = g.model.mesh(far, _build, _face) if far else null
+	_wear(_near)
 	rig.mirrored = mirror
 	rig.scale = Vector3.ONE * s
+
+func _wear(m: ArrayMesh) -> void:
+	rig.body.mesh = m
+	rig.body.set_surface_override_material(0, mat)
+	if m.get_surface_count() > 1:
+		rig.body.set_surface_override_material(1, hair_mat)
 
 func _colour(L: Dictionary) -> void:
 	colours = L
@@ -140,14 +175,15 @@ func _colour(L: Dictionary) -> void:
 	mat.set_shader_parameter("k2", lin(L.k2))
 	mat.set_shader_parameter("k3", lin(L.k3))
 	mat.set_shader_parameter("hair_c", lin(L.hair))
+	hair_mat.set_shader_parameter("hair_c", lin(L.hair))
 	mat.set_shader_parameter("beard", L.beard)
 	mat.set_shader_parameter("pattern", L.get("pat", 0))
 	mat.set_shader_parameter("stripe", L.get("stripe", false))
 
 func helmet(on: bool) -> void:
 	if _bare:
-		_near = g.model.mesh(PlayerModel.KIT.batter if on else _bare, _build)
-		rig.body.mesh = _near
+		_near = g.model.mesh(_helmeted if on else _bare, _build, _face)
+		_wear(_near)
 
 func place(px: float, pz: float, y: float) -> void:
 	x = px
@@ -277,9 +313,9 @@ func update(dt: float) -> void:
 
 func draw(always := false) -> void:
 	var D: float = Vector2(g.cam.position.x - x, g.cam.position.z - z).length() * g.cam.fov / 40.0
-	var m := _far if _far and D > 26.0 else _near
+	var m := _far if _far and D > [12.0, 18.0, 26.0][g.quality] else _near
 	if rig.body.mesh != m:
-		rig.body.mesh = m
+		_wear(m)
 	_frame += 1
 	if D > 45.0 and _frame % 2 and not always:
 		return

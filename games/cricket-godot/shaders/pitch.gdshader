@@ -28,7 +28,7 @@ void fragment() {
 	float w = line(az - STZ, .026) * step(ax, 1.33) + line(az - CRZ, .026) * step(ax, 1.83)
 		+ line(ax - 1.32, .026) * step(CRZ, az) * step(az, 11.3) + line(ax - .89, .018) * step(CRZ, az) * step(az, STZ);
 	c = mix(c, vec3(.93) * (.80 + .2 * n2), clamp(w, 0., 1.) * .93);
-	ALBEDO = c;
+	ALBEDO = c * .62;
 	ALPHA = (1. - smoothstep(1.50, 1.62 + n2 * .10, ax)) * (1. - smoothstep(11.6, 12.1 + n2 * .3, az));
 	ROUGHNESS = .93;
 	SPECULAR = .25;
