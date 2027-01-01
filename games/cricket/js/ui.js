@@ -16,7 +16,7 @@ const KEY = 'pavilion-end-1'; let mem = {};
 export const store = {
   load() { try { mem = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { mem = {}; } return mem; }, get: k => mem[k], set(k, v) { if (v === undefined) delete mem[k]; else mem[k] = v; clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 60); }, flush() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch { return false; } }
 };
-export const DEFAULTS = { diff: 'Medium', assist: true, autoRun: true, quality: 'auto', replays: true, scenes: true, sfx: 90, crowd: 70, music: 60, sound: true, voice: false, control: 'both', pace: 'normal', view: 'tv', reduce: false, style: 'classic', touch: 'normal', flip: false, full: true };
+export const DEFAULTS = { diff: 'Medium', assist: true, autoRun: true, quality: 'auto', replays: true, scenes: true, sfx: 90, crowd: 70, music: 60, sound: true, voice: false, control: 'both', pace: 'normal', view: 'tv', reduce: false, style: 'classic', size: 100, clear: 50, flip: false, full: true };
 
 // ---------------------------------------------------------------- dialogs
 export function sheet(root, title, body, { close, wide, cls = '', foot } = {}) {
@@ -53,3 +53,9 @@ export function wagonTab(cx) { let k = cx.m.cur, pid = ''; const out = h('div');
 export function stands(cx) { return h('div.charts', cx.m.inns.filter(I => !I.so).map(I => { const L = [...I.pss, ...(I.end ? [] : [{ ...I.ps }])], mx = Math.max(40, ...L.map(p => p.r)); return h('figure', h('figcaption', cx.side[I.bat].name + ' partnerships'), L.map(p => { const w = Object.entries(p.by || {}); return h('div.std', h('span', `${p.w}${['th', 'st', 'nd', 'rd'][p.w] || 'th'}`), h('i', h('b', { style: { width: p.r / mx * 100 + '%', background: cx.side[I.bat].kit.ui } })), h('em', `${p.r} (${p.b})`), h('small', w.map(([q, r]) => `${cx.last(q)} ${r}`).join(', '))); })); })); }
 export function fullCard(cx, onPlayer) { const n = cx.m.inns.length; return tabs([...cx.m.inns.map((I, i) => [`${cx.side[I.bat].code} ${I.so ? 'SO' : cx.m.fmt.inns === 4 ? (cx.m.inns.slice(0, i + 1).filter(x => x.bat === I.bat).length === 1 ? '1st' : '2nd') : ''}`, () => card(cx, i, onPlayer)]), ['Overs', () => manhattan(cx)], ['Worm', () => worm(cx)], ['Wagon wheel', () => wagonTab(cx)], ['Stands', () => stands(cx)], ['Ball by ball', () => h('ol.bbb', [...cx.m.log].slice(-90).reverse().map(b => h('li', h('b', `${b.o}.${b.b}`), h('span.pip', { class: 'p' + b.c.replace(/[^\dW]/g, '') + (/[a-z]/.test(b.c) ? ' px' : '') }, b.c === '0' ? '•' : b.c), h('span', b.t || `${cx.short(b.bowl)} to ${cx.short(b.bat)}`))))]], n - 1); }
 export const pip = b => h('span.pip', { class: 'p' + b.c.replace(/[^\dW]/g, '') + (/[a-z]/.test(b.c) ? ' px' : '') }, b.c === '0' ? '•' : b.c);
+
+// size and see-through level of everything drawn over the match, from the settings
+export const alpha = q => 1 - Math.min(90, Math.max(0, q.clear ?? 50)) / 100;
+// the largest size at which the controls still leave the batter, the map and each other uncovered on this screen
+const fits = () => { const w = innerWidth, t = innerHeight; if (w <= t) return Math.min(1.4, (w - 26) / (Math.min(150, .38 * w) + Math.min(230, .54 * w))); return t <= 480 ? Math.min(1.4, .43 * w / Math.min(270, .37 * w), (t - 62) / ((t <= 330 ? 93 : 108) + 21 + Math.min(76, .24 * t)), (t - 74) / (Math.min(128, .38 * t) + Math.min(100, .33 * t))) : 1.4; };
+export const look = (e, q) => { e.style.setProperty('--tc', Math.min(fits(), Math.max(.6, (q.size ?? 100) / 100)).toFixed(3)); e.style.setProperty('--a', alpha(q)); };

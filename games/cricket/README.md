@@ -35,7 +35,7 @@ Every key can be changed in Settings, Choose keys. These are the starting ones.
 | Camera | V switches between television, behind the batter, and high | Settings, Batting camera |
 | Other | Tab for the scorecard, Esc pauses | Menu |
 
-On a phone the game asks to be turned sideways, and goes full screen when a match starts if the browser allows it. iPhones only allow that after Share, Add to Home Screen. Touch buttons can be resized and swapped left to right in Settings.
+On a phone the game asks to be turned sideways, and goes full screen when a match starts if the browser allows it. iPhones only allow that after Share, Add to Home Screen. Settings has sliders for button size and for how see-through the buttons and cards are, on phones and PCs, and can swap the buttons to the left.
 
 ## Putting it on a website
 
