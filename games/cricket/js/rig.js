@@ -13,6 +13,10 @@ export function setPose(P, o) { for (const k in o) { const c = CH[k]; const v = 
 setPose(REST, { hip: [0, .912, 0], hipR: [0, 0, 0], sp: [0, .02, 0], hd: [0, 0, 0], lh: [.27, .80, .06], rh: [-.27, .80, .06], le: [.5, -.1, -1], re: [-.5, -.1, -1], lf: [.11, 0, .08], rf: [-.11, 0, .08], lfr: [.12, 0], rfr: [-.12, 0], bat: [-.2, .8, .2], bd: [0, -1, 0], bf: [0, 0, 1], gl: 0, gr: 0, lc: .35, rc: .35, hsl: 0, hsr: 0, kn: [0, 0], lw: [0, 0], rw: [0, 0] });
 export const pose = o => setPose(REST.slice(), o);
 
+// How far the fingers bend. c is what an animation asks for: 0 open hand, .35 hanging loose, .8 holding a ball, 1 fist.
+// 0 leaves the fingers exactly as they were modelled. Lower the .74 and .02 for straighter fingers.
+export const fingerBend = c => { c = Math.min(1.15, Math.max(0, c)); return c < .7 ? .02 + .74 * Math.pow(c / .7, 2.2) : .20 + .80 * c; };
+
 // ---------------------------------------------------------------- tiny vector maths on plain arrays (no allocation in the hot path)
 const V = () => new THREE.Vector3();
 const _x = V(), _y = V(), _z = V(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _n = V(), _p = V();
@@ -278,7 +282,7 @@ export class Rig {
       if (hq) { q0.slerp(hq, w); // share the wrist twist with the forearm so it does not candy-wrap
         q1.copy(R[fi]).invert().multiply(q0); const pr = q1.x * l.df.x + q1.y * l.df.y + q1.z * l.df.z; const tw = 2 * Math.atan2(pr, q1.w); const t2 = tw > Math.PI ? tw - 2 * Math.PI : tw < -Math.PI ? tw + 2 * Math.PI : tw; q3.setFromAxisAngle(l.df, t2 * .6); R[fi].multiply(q3); }
       R[hi].copy(q0);
-      const c0 = P[left ? 45 : 46], cu = (.20 + .80 * Math.min(1.15, Math.max(0, c0))) * (1 - w) + 1.05 * w; const fu = Math.max(0, Math.min(1, (c0 - .6) / .4)), fist = fu * fu * (3 - 2 * fu) * (1 - w); /* closes fully, thumb over the fingers */ const f1 = this._child('fing1_' + s, 'hand_' + s); q1.setFromAxisAngle(l.curl, (left ? 1 : -1) * (cu * 1.02 + fist * .42)); R[f1].copy(R[hi]).multiply(q1); const f2 = this._child('fing2_' + s, 'fing1_' + s); q1.setFromAxisAngle(l.curl, (left ? 1 : -1) * (cu * 1.5 + fist * .45)); R[f2].copy(R[f1]).multiply(q1);
+      const c0 = P[left ? 45 : 46], cu = fingerBend(c0) * (1 - w) + 1.05 * w; const fu = Math.max(0, Math.min(1, (c0 - .6) / .4)), fist = fu * fu * (3 - 2 * fu) * (1 - w); /* closes fully, thumb over the fingers */ const f1 = this._child('fing1_' + s, 'hand_' + s); q1.setFromAxisAngle(l.curl, (left ? 1 : -1) * (cu * 1.02 + fist * .42)); R[f1].copy(R[hi]).multiply(q1); const f2 = this._child('fing2_' + s, 'fing1_' + s); q1.setFromAxisAngle(l.curl, (left ? 1 : -1) * (cu * 1.5 + fist * .45)); R[f2].copy(R[f1]).multiply(q1);
       const ti = this._child('thumb_' + s, 'hand_' + s); q1.setFromAxisAngle(l.fd, (left ? -1 : 1) * cu * .55).slerp(l.tuck, fist); R[ti].copy(R[hi]).multiply(q1);
       (left ? this.palmL : this.palmR).copy(l.palm).applyQuaternion(R[hi]).add(X[hi]);
       // bat axes were clobbered: _d etc are scratch from here on

@@ -49,6 +49,7 @@ Upload `index.html`, `manifest.json`, `css`, `js`, `lib` and `assets` to any sta
 - `js/moves.js`: the newer strokes and all celebration lists. `js/keys.js`: key choices. `js/device.js`: full screen and turning the phone.
 - `js/match.js`, `js/app.js`, `js/ui.js`, `js/talk.js`, `js/audio.js`: match flow, menus, scorecards, commentary, sound.
 - `assets/snd`: crowd reactions, loops and music. `js/audio.js` decides ball by ball what the stands do. `tools/music` has the scores and mixing scripts.
+- `preview.html`: shows one player close up in any outfit and pose. `tools/model`: the players as Blender and GLB files, and the script that puts changed models back in. Its README has the steps.
 - `tools/`: Blender scripts for the stands and the packer for the players. The players are built by `../cricket-godot/tools/make_player.py`; `pack_body.py` turns its `player_export.json` into `assets/body.json`. `make_player.py`, `pack_player.py` and `player.glb` are the older body, still used when the stands are rendered.
 
 ## Tests

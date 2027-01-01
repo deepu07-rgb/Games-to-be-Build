@@ -209,7 +209,8 @@ func _arm(p: PackedFloat32Array, l: Limb, left: bool, chest: Quaternion, bx: Vec
 	_r[l.farm] = rf
 	_x[l.hand] = rf * model.off[l.hand] + _x[l.farm]
 	_r[l.hand] = q
-	var curl := (0.20 + 0.80 * clampf(p[45] if left else p[46], 0.0, 1.15)) * (1.0 - w) + 1.05 * w
+	var c0 := clampf(p[45] if left else p[46], 0.0, 1.15) # 0 open hand, .35 hanging loose, .8 holding a ball, 1 fist
+	var curl := (0.02 + 0.74 * pow(c0 / 0.7, 2.2) if c0 < 0.7 else 0.20 + 0.80 * c0) * (1.0 - w) + 1.05 * w
 	var fist := smoothstep(0.6, 1.0, p[45] if left else p[46]) * (1.0 - w) # closes fully, thumb over the fingers
 	_child(l.fing1)
 	_r[l.fing1] = q * Quaternion(l.curl, side * (curl * 1.02 + fist * 0.42))

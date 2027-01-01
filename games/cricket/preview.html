@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Player preview</title>
+<style>
+body{margin:0;height:100vh;display:grid;grid-template-rows:auto 1fr;font:16px/1.4 system-ui,sans-serif;color:#10231b;background:#e9ebe4}
+form{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;padding:10px 14px;background:#fbfaf5;border-bottom:1px solid #cfd3c6}
+label{display:grid;gap:2px;font-size:14px}select,button{font:inherit;min-height:38px;padding:0 10px;border:1px solid #9aa294;border-radius:6px;background:#fff;color:inherit}input[type=range]{width:130px;height:38px;margin:0}
+#v{min-height:0;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}#m{position:absolute;left:14px;bottom:10px;margin:0;font-size:14px;background:#fbfaf5e0;padding:4px 10px;border-radius:6px}
+</style>
+<form id="f">
+<label>Outfit<select id="kit"><option value="fielder">Fielder</option><option value="batter">Batter</option><option value="keeper">Wicketkeeper</option><option value="far">Far away version</option></select></label>
+<label>Pose<select id="pose"></select></label>
+<label>Finger curl<input type="range" id="curl" min="-1" max="100" value="-1"></label>
+<label>Face<select id="face"></select></label>
+<label>Skin<select id="skin"></select></label>
+<label>Build<select id="build"><option value="0">Regular</option><option value="1">Stocky</option><option value="2">Slim</option></select></label>
+<label>Look at<select id="see"><option value="body">Whole player</option><option value="head">Face</option><option value="hand_l">Left hand</option><option value="hand_r">Right hand</option></select></label>
+</form>
+<div id="v"><canvas id="c"></canvas><p id="m">Loading</p></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module">
+// Shows the players exactly as the match draws them. Use it after tools/model/import_model.py to check a new model.
+import * as THREE from 'three'; import * as RG from './js/rig.js'; import * as AN from './js/anims.js';
+const $ = i => document.getElementById(i), opt = (s, l) => l.forEach(([v, t]) => s.add(new Option(t, v))); const TONE = { sa: '#a06a45', sb: '#b9835a', af: '#5b3a28', ag: '#6b452f', eu: '#d9a888' };
+opt($('pose'), [['', 'As modelled'], ['stand', 'Standing'], ['stance', 'Batting stance'], ['ready', 'Fielder ready'], ['hips', 'Hands on hips'], ...Object.keys(AN.CLIPS).filter(n => !/^(stand|stance|ready|hips)$/.test(n)).map(n => [n, n.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())])]);
+opt($('face'), [0, 1, 2, 3, 4, 5, 6].map(i => [i, 'Face ' + (i + 1)])); opt($('skin'), [['sa', 'South Asian 1'], ['sb', 'South Asian 2'], ['af', 'African 1'], ['ag', 'African 2'], ['eu', 'European']]);
+const r = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .02, 50); r.toneMapping = THREE.ACESFilmicToneMapping; r.setPixelRatio(Math.min(2, devicePixelRatio)); sc.background = new THREE.Color('#aebba6');
+sc.add(new THREE.HemisphereLight('#eef4ff', '#8a9a70', 1.9)); const sun = new THREE.DirectionalLight('#fff3dd', 2.6); sun.position.set(2, 4, 4); sc.add(sun); const fl = new THREE.Mesh(new THREE.CircleGeometry(2, 48), new THREE.MeshStandardMaterial({ color: '#7f9a66', roughness: 1 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
+const A = './assets/', tl = new THREE.TextureLoader(), T = { skin: {} }; const tex = async (k, c) => { const t = await tl.loadAsync(A + k + '.webp'); t.flipY = false; t.anisotropy = 4; if (c) t.colorSpace = THREE.SRGBColorSpace; return t; };
+try {
+  const model = await RG.PlayerModel.load(A); await Promise.all(RG.PHOTOS.map(async k => T.skin[k] = await tex('skin_' + k, 1))); [T.mask, T.cloth, T.knit, T.bits] = await Promise.all([tex('skin_mask'), tex('cloth'), tex('knit'), tex('bits', 1)]); T.knit.wrapS = T.knit.wrapT = THREE.RepeatWrapping;
+  const look = { skin: TONE.sa, hair: '#15100c', shirt: '#1559c9', k2: '#e8862a', k3: '#ffffff', trouser: '#1559c9', cap: '#123f93', pat: 1, beard: .4, pad: '#1559c9', padTrim: '#e8862a', stripe: 1 }, blank = new THREE.Texture(Object.assign(document.createElement('canvas'), { width: 2, height: 2 })); blank.needsUpdate = true;
+  const mat = RG.playerMaterial(T, look, blank), rig = new RG.Rig(model, model.geometry(RG.KIT.fielder), mat), bat = RG.makeBat(), P = RG.REST.slice(); rig.attachBat(bat); sc.add(rig.group); let t = 0, yaw = .5, tilt = .1, dist = 1; const mid = new THREE.Vector3(), want = new THREE.Vector3();
+  const dress = () => { const k = $('kit').value, h = k === 'fielder' ? '/brow0,lashes,hair1' : k === 'keeper' ? ',cap/brow0,lashes' : k === 'far' ? ',lo_hair' : '/brow0,lashes'; rig.mesh.geometry = model.geometry(RG.KIT[k] + h, +$('build').value, +$('face').value); look.skin = TONE[$('skin').value]; RG.applyLook(mat, look); mat.map = T.skin[$('skin').value]; $('m').textContent = `${(rig.mesh.geometry.index.count / 3).toLocaleString()} triangles. Drag to turn, scroll to zoom.`; };
+  $('f').addEventListener('input', e => { if (e.target.id === 'see') dist = 1; dress(); }); dress();
+  const c = $('c'); let d = null; c.onpointerdown = e => { d = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); }; c.onpointerup = () => d = null; c.onpointermove = e => { if (!d) return; yaw -= (e.clientX - d[0]) * .008; tilt = Math.max(-1.4, Math.min(1.4, tilt + (e.clientY - d[1]) * .008)); d = [e.clientX, e.clientY]; }; c.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(.3, Math.min(3, dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+  let last = performance.now(), first = true; const frame = now => {
+    const w = c.parentElement.clientWidth, h = c.parentElement.clientHeight; if (c.width !== Math.floor(w * r.getPixelRatio()) || c.height !== Math.floor(h * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    t += Math.min(.05, (now - last) / 1000); last = now; const n = $('pose').value, k = AN.CLIPS[n];
+    if (k) { k.sample(k.loop ? t : t % (k.dur + .8), P); if (+$('curl').value >= 0) { P[45] = P[46] = $('curl').value / 100; } rig.solve(P); } else { rig.bones.forEach((b, i) => { b.quaternion.identity(); b.position.copy(model.bones[i].off); }); }
+    bat.visible = !!k && P[43] + P[44] > .1; rig.group.updateMatrixWorld(true); const s = $('see').value; if (s === 'body') want.set(0, .88, 0); else { const b = rig.bones[model.bi[s]]; b.localToWorld(want.set(0, s === 'head' ? .07 : 0, 0)); if (s !== 'head') want.add(mid.set(0, 0, 0).copy(rig.bones[model.bi[s.replace('hand', 'fing1')]].getWorldPosition(mid))).multiplyScalar(.5); }
+    const far = (s === 'body' ? 4.1 : s === 'head' ? .75 : .55) * dist; cam.position.set(want.x + Math.sin(yaw) * Math.cos(tilt) * far, want.y + Math.sin(tilt) * far, want.z + Math.cos(yaw) * Math.cos(tilt) * far); cam.lookAt(want); r.render(sc, cam); if (first) { first = false; window.ready = true; } requestAnimationFrame(frame);
+  }; window.view = (y, x) => { yaw = y; tilt = x; }; requestAnimationFrame(frame);
+} catch (e) { $('m').textContent = 'The model could not be loaded: ' + e.message + (location.protocol === 'file:' ? '. Open this page through a local server, as START-HERE.md explains.' : ''); }
+</script>
+</html>
