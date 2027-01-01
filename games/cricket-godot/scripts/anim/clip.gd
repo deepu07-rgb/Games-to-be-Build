@@ -47,6 +47,18 @@ func _init(name_: String, dur_: float, base_: PackedFloat32Array, keys: Array, o
 			for j in t.n:
 				t.vs.append(x[1][j] if j < x[1].size() and x[1][j] != null else 0.0)
 		tracks.append(t)
+	# the turn of the bat face was worked out beforehand, every 0.02 s
+	var grip: Dictionary = Grip.DATA.get(name_, {})
+	for g in grip:
+		var t := Track.new()
+		t.o = Pose.CH[g][0]
+		t.n = 3
+		t.vs = PackedFloat32Array(grip[g])
+		t.k = t.vs.size() / 3
+		for i in t.k:
+			t.ts.append(i * 0.02)
+		tracks = tracks.filter(func(q): return q.o != t.o)
+		tracks.append(t)
 
 func sample(t: float, p: PackedFloat32Array) -> void:
 	for i in Pose.NCH:

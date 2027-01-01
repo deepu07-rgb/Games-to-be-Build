@@ -25,6 +25,7 @@ func _ready() -> void:
 		for p in t.players:
 			if p.bowl == "LB":
 				p.throwArm = "R"
+	Data.fresh_looks(teams)
 	if teams.is_empty():
 		teams = Data.build_teams()
 	fav = Store.fetch("fav", "IND")

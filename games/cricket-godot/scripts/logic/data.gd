@@ -85,7 +85,7 @@ static var RAW = [
 			"shirt": "#1767d6", "k2": "#ff8a1a", "k3": "#ffffff", "trouser": "#1767d6", "cap": "#12328c", "pat": 1,
 			"ink": "#ffffff", "ui": "#1767d6", "ui2": "#ff8a1a",
 		},
-		[3, 4, 5, 4],
+		[2, 3, 4, 3],
 		"""Arjun Mehra|R|BAT|OB|91|84|28|86|Anchor,Chaser|c
 		Vihaan Rathore|L|BAT|-|89|93|0|82|Gap Finder,Power Hitter
 		Kabir Sethi|R|BAT|-|88|80|0|84|Pace Ace
@@ -317,7 +317,79 @@ static var HAIR = ["#120c09", "#1b120c", "#2a1a10", "#4a2f1a", "#7a5128", "#a876
 static func cl(v, a = 5, b = 99):
 	return max(a, min(b, roundi(v)))
 
-static func build_teams():
+# one body for everyone: hair cut, beard, height, skin and face make each player a different person
+const HAIRS := ["Short", "Full", "Cropped", "Tousled", "Curly", "Collar length", "Tied back"]
+# name, how thick, which part of the face (0 all, 1 moustache, 2 goatee, 3 chin strap, 4 moustache over stubble), hair that stands off the face
+const BEARDS := [["Clean shaven", 0.0, 0], ["Stubble", 0.35, 0], ["Short beard", 0.65, 0], ["Full beard", 1.0, 0], ["Moustache", 1.0, 1], ["Goatee", 1.0, 2], ["Chin strap", 0.9, 3], ["Moustache and stubble", 1.0, 4], ["Thick beard", 1.0, 0, 0], ["Long beard", 1.0, 0, 1]]
+
+static func beard_of(look: Dictionary) -> int:
+	if look.get("bs") != null:
+		return clampi(int(look.bs), 0, BEARDS.size() - 1)
+	var best := 0
+	for i in 4:
+		if absf(BEARDS[i][1] - look.beard) < absf(BEARDS[best][1] - look.beard):
+			best = i
+	return best
+
+static func _shuffle(a: Array, r: Callable) -> Array:
+	for i in range(a.size() - 1, 0, -1):
+		var j := floori(r.call() * (i + 1))
+		var x = a[i]
+		a[i] = a[j]
+		a[j] = x
+	return a
+
+static func _deal_looks(id: String, players: Array) -> void:
+	var r := JS.rng(JS.text_hash(id + "looks"))
+	var h: Array
+	var b: Array
+	for go in 200:
+		h = _shuffle([0, 0, 0, 2, 2, 2, 1, 1, 3, 3, 3, 4, 4, 5, 6], r)
+		b = _shuffle([0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9], r)
+		var seen := {}
+		for i in players.size():
+			var tone: int = players[i].look.tone
+			if tone >= 5 and h[i] in [1, 5]:
+				h[i] = 4
+			if tone < 2 and h[i] == 4:
+				h[i] = 3
+			seen[h[i] * 10 + b[i]] = true
+		if seen.size() == players.size():
+			break
+	var key := [] # fast bowlers tend to be tall, keepers short
+	for p in players:
+		key.append(r.call() + (0.45 if is_pace(p.bowl) and p.bw > 75 else -0.35 if p.role == "WK" else 0.0))
+	for i in players.size():
+		var l: Dictionary = players[i].look
+		var rank := key.filter(func(k): return k < key[i]).size()
+		l.style = h[i]
+		l.bs = b[i]
+		l.beard = BEARDS[b[i]][1]
+		l.h = snappedf((170 + 2 * rank) / 182.0, 0.001)
+
+## Saves from before these looks: players nobody had edited take the new ones.
+static func fresh_looks(teams: Array) -> void:
+	var now: Array = build_teams()
+	var old: Array = build_teams(true)
+	for t in teams:
+		for p in t.players:
+			if p.look.has("bs"):
+				continue
+			var a = _look_of(old, t.id, p.id)
+			if a and ["tone", "hair", "style", "beard", "h", "build"].all(func(k): return str(a[k]) == str(p.look[k]) or (k != "hair" and is_equal_approx(float(a[k]), float(p.look[k])))):
+				var b: Dictionary = _look_of(now, t.id, p.id)
+				for k in ["style", "bs", "beard", "h"]:
+					p.look[k] = b[k]
+
+static func _look_of(teams: Array, team: String, id: String):
+	for t in teams:
+		if t.id == team:
+			for p in t.players:
+				if p.id == id:
+					return p.look
+	return null
+
+static func build_teams(plain := false):
 	return RAW.map(func(t):
 		var used = []
 		var players = JS.mapi(Array(t.rows.strip_edges().split("\n")), func(row, i):
@@ -363,6 +435,8 @@ static func build_teams():
 					"celeb": floori(r.call() * 10), "ton": floori(r.call() * 5),
 				},
 			})
+		if not plain:
+			_deal_looks(t.id, players)
 		return {
 			"id": t.id, "name": t.get("name"), "code": t.code, "rank": t.rank, "kit": t.kit.duplicate(), "players": players,
 			"xi": default_xi(players),

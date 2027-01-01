@@ -72,7 +72,8 @@ static func features(id: String, tone: int, style: int) -> Dictionary:
 	else:
 		o = { "face": 3 + h % 2, "photo": ["skin_af", "skin_ag"][h / 2 % 2] }
 	o.brow = h / 6 % 3
-	o.hair = ",hair1" if style else [",hair0", ",hair0", ""][h / 18 % 3] # the last is cropped short: only the painted scalp
+	o.hair = [",hair0", ",hair1", "", ",hair2", ",hair3", ",hair1,tail0", ",hair5"][clampi(style, 0, 6)] # the third is cropped short: only the painted scalp
+	o.tail = ",tail0" if style == 5 else ",tail1" if style == 6 else "" # what still shows under a cap
 	o.blue = tone < 2 and h / 36 % 2 == 0
 	return o
 
@@ -118,18 +119,21 @@ func dress(who, team, o: Dictionary) -> void:
 		L = {
 			"skin": Data.SKIN[l.tone], "hair": l.hair, "shirt": "f3f0e4" if white else K.shirt, "k2": K.shirt if white else K.k2,
 			"k3": "f3f0e4" if white else K.k3, "trouser": "f1eee2" if white else K.trouser, "cap": K.cap,
-			"pat": 0 if white else K.pat, "beard": l.beard, "stripe": not white, "pad": "f4f4f0" if white else K.shirt,
+			"pat": 0 if white else K.pat, "beard": Data.BEARDS[Data.beard_of(l)][1], "bs": Data.BEARDS[Data.beard_of(l)][2], "stripe": not white, "pad": "f4f4f0" if white else K.shirt,
 			"padtrim": "e2e2dc" if white else K.k2, "glove": "f4f4f0", "glovetrim": K.k2, "shoe": "f4f4f2",
 		}
-		var hair: String = brow + F.hair
+		var whiskers: Array = Data.BEARDS[Data.beard_of(l)]
+		var fuzz := ",beard%d" % whiskers[3] if whiskers.size() > 3 else ""
+		var hair: String = brow + F.hair + fuzz
+		var under: String = brow + F.tail + fuzz
 		var collar := ",collar" if white else ""
 		var cov := int(who.num) % 5
 		if role == "bat":
-			mods = PlayerModel.KIT.batter + collar + brow
+			mods = PlayerModel.KIT.batter + collar + under
 			_helmeted = mods
 			_bare = PlayerModel.KIT.batter.replace(",helmet", "") + collar + hair
 		elif role == "keep":
-			mods = PlayerModel.KIT.keeper + collar + (",helmet" + brow if o.get("up") else ",cap" + brow)
+			mods = PlayerModel.KIT.keeper + collar + (",helmet" if o.get("up") else ",cap") + under
 		else:
 			var hd := ""
 			if role != "bowl":
@@ -137,13 +141,13 @@ func dress(who, team, o: Dictionary) -> void:
 					hd = "hat" if cov < 3 else "cap"
 				else:
 					hd = "cap" if cov < 2 else "hat" if cov == 2 else ""
-			mods = PlayerModel.KIT.fielder + collar + ("," + hd + brow if hd else hair)
+			mods = PlayerModel.KIT.fielder + collar + ("," + hd + under if hd else hair)
 			far = PlayerModel.KIT.far + ("," + hd if hd else ",lo_hair" if F.hair else "")
 		s = l.h
 		_build = l.build
 		mirror = who.hand == "L" if role == "bat" else who.throwArm == "L"
 		var ink = K.shirt if white else (("14202b" if contrast(K.shirt, "ffffff") < 0.7 else "ffffff") if alt else K.ink)
-		g.decal("%s|%s|%s|%s" % [who.id, who.get("rev", 0), white, alt], who.name.split(" ")[-1], who.num, team.code, Color(ink), Color("f3f0e4" if white else K.k2), mat)
+		g.decal("%s|%s|%s|%s" % [who.id, who.get("rev", 0), white, alt], who.name.split(" ")[-1], who.num, String(team.name).replace("United Arab Emirates", "UAE"), Color(ink), Color("f3f0e4" if white else K.k2), Color("f3f0e4" if white else K.shirt), mat)
 	_colour(L)
 	mat.set_shader_parameter("skin_photo", g.player_tex[F.photo])
 	mat.set_shader_parameter("blue_eyes", F.blue)
@@ -177,6 +181,7 @@ func _colour(L: Dictionary) -> void:
 	mat.set_shader_parameter("hair_c", lin(L.hair))
 	hair_mat.set_shader_parameter("hair_c", lin(L.hair))
 	mat.set_shader_parameter("beard", L.beard)
+	mat.set_shader_parameter("beard_style", int(L.get("bs", 0)))
 	mat.set_shader_parameter("pattern", L.get("pat", 0))
 	mat.set_shader_parameter("stripe", L.get("stripe", false))
 

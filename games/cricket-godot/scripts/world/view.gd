@@ -134,7 +134,7 @@ func ball_colour(kind: String) -> void:
 	fx.trail_c = Color("ffb0a0" if kind == "red" else "ffffff")
 
 ## Name and number for one shirt, painted once and kept.
-func decal(key: String, name: String, num, code: String, ink: Color, edge: Color, mat: ShaderMaterial) -> void:
+func decal(key: String, name: String, num, code: String, ink: Color, edge: Color, cloth: Color, mat: ShaderMaterial) -> void:
 	if _decals.has(key):
 		mat.set_shader_parameter("decal", _decals[key])
 		return
@@ -143,8 +143,7 @@ func decal(key: String, name: String, num, code: String, ink: Color, edge: Color
 	Painter.paint(self, Vector2i(512, 256), func(c: Control):
 		Painter.text(c, name.to_upper(), 128, 46, 40, ink, 800, 1, 210)
 		Painter.text(c, str(num), 128, 134, 150, ink, 800, 1, 0, 10, edge)
-		Painter.text(c, code.to_upper(), 384, 116, 42, ink, 800, 1, 190)
-		Painter.text(c, str(num), 324, 66, 28, ink, 800, 1)
+		Painter.text(c, code.to_upper(), 384, 126, 62, ink, 800, 1, 205, 9, cloth)
 	, func(t):
 		if _decals.size() > 80:
 			_decals.erase(_decals.keys()[0])

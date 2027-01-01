@@ -13,6 +13,7 @@ uniform vec3 k2;
 uniform vec3 k3;
 uniform vec3 hair_c;
 uniform float beard = 0.4;
+uniform int beard_style = 0; // 0 all, 1 moustache, 2 goatee, 3 chin strap, 4 moustache over stubble
 uniform int pattern = 0;
 uniform bool stripe = false;
 uniform bool blue_eyes = false;
@@ -29,13 +30,23 @@ float ns3(vec3 x) {
 	return mix(mix(mix(hs3(i), hs3(i + vec3(1, 0, 0)), f.x), mix(hs3(i + vec3(0, 1, 0)), hs3(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(hs3(i + vec3(0, 0, 1)), hs3(i + vec3(1, 0, 1)), f.x), mix(hs3(i + vec3(0, 1, 1)), hs3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+float whiskers(vec2 u) { // which part of the face this beard grows on
+	if (beard_style == 0) return 1.;
+	float l = abs(u.y - .498);
+	float m = (1. - smoothstep(.378, .398, u.x)) * (1. - smoothstep(.070, .082, l));
+	float g = smoothstep(.392, .402, u.x) * (1. - smoothstep(.052, .066, l + .10 * max(0., .43 - u.x)));
+	if (beard_style == 1) return m;
+	if (beard_style == 2) return max(max(m, g), (1. - smoothstep(.060, .072, l)) * step(.36, u.x));
+	if (beard_style == 3) return smoothstep(-.010, .010, u.x - (.437 - l * l * 2.5));
+	return max(m, .34);
+}
 float ed(float d) { float w = fwidth(d) * .75 + 1e-5; return smoothstep(-w, w, d); }
 
 // shirt designs: sides, yoke, sash, fade, pinstripe, centre band
 vec3 kit(vec3 p, vec3 c) {
 	float ax = abs(p.x);
 	float ta = (ax - .185) * .66 - (p.y - 1.37) * .752;
-	float arm = step(.165, ax) * step(1.10, p.y);
+	float arm = step(.165 + max(0., 1.29 - p.y) * .5, ax) * step(1.10, p.y);
 	float sl = ed(ta + .012 + max(0., 1.30 - p.y) * .4) * arm;
 	if (pattern == 1) { // a panel down each side, narrowing to the armpit, with piping
 		float w = mix(.050, .012, smoothstep(.95, 1.30, p.y)), d = abs(p.z - .012 + (p.y - 1.1) * .06) - w;
@@ -75,6 +86,8 @@ void vertex() {
 	if (part < .5 && abs(rest.x) > .165 && rest.y > 1.05) { // keep the upper arm inside the sleeve
 		float ta = (abs(rest.x) - .185) * .66 - (rest.y - 1.37) * .752;
 		VERTEX -= NORMAL * .016 * smoothstep(SLEEVE, SLEEVE - .03, ta);
+	} else if (part < .5 && rest.y > 1.2) { // and the chest inside the shirt
+		VERTEX -= NORMAL * .02 * smoothstep(1.445, 1.40, rest.y);
 	}
 }
 
@@ -85,7 +98,7 @@ void fragment() {
 	if (pt < 2) { // skin: a photograph, in this player's tone
 		vec3 t = texture(skin_photo, UV).rgb / .35;
 		vec4 k = texture(skin_mask, UV);
-		float bd = clamp(k.b * beard * 1.15, 0., 1.), hd = smoothstep(.1, .9, (1. - k.a) * 2.);
+		float bd = clamp(k.b * whiskers(UV) * beard * 1.15, 0., 1.), hd = smoothstep(.1, .9, (1. - k.a) * 2.);
 		c *= mix(t, vec3(dot(t, vec3(.33))), .1);
 		c *= mix(1.04, .80, smoothstep(.12, .55, dot(cols[0], vec3(.3, .6, .1))));
 		vec3 hc = hair_c * .8 + cols[0] * .05;
@@ -113,7 +126,7 @@ void fragment() {
 		if (pt == 6) {
 			c = kit(rest, c);
 			float hem = (1. - shade.y) * .10; // metres from the open edge
-			bool sleeve = abs(rest.x) > .20 && rest.y < 1.44;
+			bool sleeve = abs(rest.x) > .20 + max(0., 1.27 - rest.y) * .5 && rest.y < 1.44;
 			if (sleeve) c = mix(c, k3, ed(.016 - (.10 - hem)));
 			else if (rest.y > 1.36) c = mix(c, k3, ed(.014 - (.10 - hem)));
 			if (abs(.10 - hem - (sleeve || rest.y > 1.36 ? .017 : .022)) < .0011) crease *= mix(1., .72, near); // stitching

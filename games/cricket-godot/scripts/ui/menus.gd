@@ -781,15 +781,14 @@ func edit(t: Dictionary, p: Dictionary) -> void:
 				b.add_theme_stylebox_override(s, st)
 			b.button_pressed = int(look.tone) == i
 			skin.append(b)
-		var beard := 0.0
-		for v in [0.35, 0.65, 1.0]:
-			if absf(v - look.beard) < absf(beard - look.beard):
-				beard = v
+		var hairs := JS.mapi(Data.HAIRS, func(n, i): return [i, n])
+		var beards := JS.mapi(Data.BEARDS, func(b, i): return [i, b[0]])
+		look.bs = Data.beard_of(look)
 		var opts := func(names: Array, map: Dictionary): return JS.mapi(names, func(c, i): return [i, map.get(c, c)])
 		return UI.col([
 			UI.named("Skin", UI.line(skin, 8)),
-			UI.line([UI.named("Hair colour", UI.colour(look.hair, set_.bind(look, "hair", ""))), UI.named("Hair", UI.select([[0, "Short"], [1, "Full"]], int(look.style), set_.bind(look, "style", "")))], 12),
-			UI.named("Beard", UI.select([[0.0, "Clean shaven"], [0.35, "Stubble"], [0.65, "Short beard"], [1.0, "Full beard"]], beard, set_.bind(look, "beard", ""))),
+			UI.line([UI.named("Hair colour", UI.colour(look.hair, set_.bind(look, "hair", ""))), UI.named("Hair", UI.select(hairs, int(look.style), set_.bind(look, "style", "")))], 12),
+			UI.named("Beard", UI.select(beards, int(look.bs), set_.bind(look, "bs", ""))),
 			UI.named("Build", UI.select([[0, "Slim"], [2, "Athletic"], [1, "Strong"]], int(look.build), set_.bind(look, "build", ""))),
 			UI.row("Height, cm", UI.slider(165, 205, roundf(look.h * 182.0), func(v, end): look.h = v / 182.0; _keep(end, show))),
 			UI.named("Wicket celebration", UI.select(opts.call(Anims.WICKET_CELEBS, CELEB), int(look.celeb) % 10, set_.bind(look, "celeb", "wkt"))),

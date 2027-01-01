@@ -85,6 +85,11 @@ var _r: Array[Quaternion] = []       ## posed world rotation of each bone
 var _x := PackedVector3Array()       ## posed head position of each bone
 var _l: Array[Quaternion] = []
 
+## Batting grip: how much the hands roll round the handle and slant along it, step of the elbow search, weight of a bent wrist and
+## of a moved elbow, give of the shoulder at full stretch. The same as Rig.G in the browser version's js/rig.js.
+const GRIP := [1.2, 0.9, 0.2, 4.0, 0.5, 0.16]
+var miss := Vector3.ZERO             ## how far the worst placed hand is from the handle
+
 func _init(m: PlayerModel) -> void:
 	model = m
 	m.prepare()
@@ -229,8 +234,14 @@ func solve(p: PackedFloat32Array) -> void:
 	bx = (-d).cross(bz)
 	bat_rot = Basis(bx, -d, bz).get_rotation_quaternion()
 	bat_pos = Vector3(p[34], p[35], p[36])
-	_arm(p, limbs[0], true, chest, bx, -d, bz)
-	_arm(p, limbs[1], false, chest, bx, -d, bz)
+	# if a hand cannot quite reach the handle the bat gives way to it, and the arms are done once more
+	for k in 4:
+		miss = Vector3.ZERO
+		_arm(p, limbs[0], true, chest, bx, -d, bz)
+		_arm(p, limbs[1], false, chest, bx, -d, bz)
+		if miss.length_squared() < 2e-5 or k == 3:
+			break
+		bat_pos += miss
 	_leg(p, limbs[0], true)
 	_leg(p, limbs[1], false)
 	_write()
@@ -249,35 +260,56 @@ func _arm(p: PackedFloat32Array, l: Limb, left: bool, chest: Quaternion, bx: Vec
 		goal = goal.lerp(chest * goal + root, hs)
 		pole = pole.lerp(chest * pole, hs)
 	var hq := Quaternion.IDENTITY
-	if w > 0.0: # the palm wraps the handle: top hand near the end, bottom hand below it
-		var dors := (bx * (0.86 if left else 0.80) + bz * (0.50 if left else -0.35)).normalized()
-		var fdir := (by.cross(dors) * -side - by * 0.22).normalized()
-		hq = _frame(fdir, dors) * l.q_h
-		goal = goal.lerp(bat_pos - by * (0.055 if left else 0.165) - hq * l.palm, w)
-	# the shoulder lifts and swings towards the target
-	var c := goal - (chest * l.clav + root)
-	var dist := c.length()
-	c = c.normalized()
-	var cn := (chest * l.clav).normalized()
-	var reach := minf(1.0, dist / (l.la + l.lb))
-	var k := (0.16 + 0.16 * maxf(0.0, c.y) * reach) * reach
-	_r[l.clav_i] = Quaternion(cn, cn.lerp(c, k).normalized()) * chest
-	_child(l.uarm)
-	c = goal - _x[l.uarm]
-	var len := clampf(c.length(), 0.12, (l.la + l.lb) * 0.998)
-	c = c.normalized()
-	var ca := (l.la * l.la + len * len - l.lb * l.lb) / (2.0 * l.la * len)
-	var sa := sqrt(maxf(0.0, 1.0 - ca * ca))
-	var n := pole - c * pole.dot(c)
-	if n.length_squared() < 1e-6:
-		n = Vector3(0, -1, 0) + c * c.y
-	n = n.normalized()
-	var du := c * ca + n * sa
-	var df := (c * len - du * l.la).normalized()
-	var hinge := n.cross(c)
-	_r[l.uarm] = _frame(du, hinge.cross(du)) * l.q_u
-	_child(l.farm)
-	var rf := _frame(df, hinge.cross(df)) * l.q_f
+	var free := goal
+	var rf := Quaternion.IDENTITY
+	# The palm wraps the handle, top hand near the end. The second pass turns the hand round the handle and slants the fingers
+	# along it, so that the wrist follows the forearm instead of folding back.
+	for turn in (2 if w > 0.0 else 1):
+		if w > 0.0:
+			var roll := 0.0
+			var slant := -0.22
+			if turn:
+				var along := rf * l.df
+				var up := along.dot(by)
+				along -= by * up
+				var knuckles := hq * l.fd
+				knuckles = (knuckles - by * knuckles.dot(by)).normalized()
+				roll = GRIP[0] * sin(atan2(knuckles.cross(along).dot(by), knuckles.dot(along))) * minf(1.0, along.length() * 1.6)
+				slant += GRIP[1] * clampf(up + 0.22, -1.0, 1.0)
+			var dors := (bz * side).rotated(by, roll) # the top hand's knuckles face down the pitch, the bottom hand's back
+			var fdir := (by.cross(dors) * -side + by * slant).normalized()
+			hq = _frame(fdir, dors) * l.q_h
+			goal = free.lerp(bat_pos - by * (0.055 if left else 0.165) - hq * l.palm, w)
+		# the shoulder lifts and swings towards the target, and goes with it at full stretch
+		var c := goal - (chest * l.clav + root)
+		var dist := c.length()
+		c = c.normalized()
+		var cn := (chest * l.clav).normalized()
+		var reach := minf(1.0, dist / (l.la + l.lb))
+		var k := (0.16 + 0.16 * maxf(0.0, c.y) * reach + GRIP[5] * clampf((dist / (l.la + l.lb) - 0.84) / 0.26, 0.0, 1.0)) * reach
+		_r[l.clav_i] = Quaternion(cn, cn.lerp(c, k).normalized()) * chest
+		_child(l.uarm)
+		c = goal - _x[l.uarm]
+		var len := clampf(c.length(), 0.12, (l.la + l.lb) * 0.998)
+		c = c.normalized()
+		var ca := (l.la * l.la + len * len - l.lb * l.lb) / (2.0 * l.la * len)
+		var sa := sqrt(maxf(0.0, 1.0 - ca * ca))
+		var n := pole - c * pole.dot(c)
+		if n.length_squared() < 1e-6:
+			n = Vector3(0, -1, 0) + c * c.y
+		n = n.normalized()
+		if turn:
+			n = _elbow(l, c, n, ca, sa, len, w, bx, by, bz)
+		var du := c * ca + n * sa
+		var df := (c * len - du * l.la).normalized()
+		var hinge := n.cross(c)
+		_r[l.uarm] = _frame(du, hinge.cross(du)) * l.q_u
+		_child(l.farm)
+		rf = _frame(df, hinge.cross(df)) * l.q_f
+	if w > 0.6:
+		var gap := rf * model.off[l.hand] + _x[l.farm] - goal
+		if gap.length_squared() > maxf(1e-5, miss.length_squared()):
+			miss = gap
 	# free hand follows the forearm, plus any wrist flex and twist
 	var q := rf * l.wr
 	var wo := 51 if left else 53
@@ -298,6 +330,26 @@ func _arm(p: PackedFloat32Array, l: Limb, left: bool, chest: Quaternion, bx: Vec
 	else:
 		palm_r = q * l.palm + _x[l.hand]
 		hold_r = q * l.hold + _x[l.hand]
+
+## Swings the elbow round the line from shoulder to hand to where the wrist is straightest, without straying far from where the clip wants it.
+func _elbow(l: Limb, c: Vector3, n: Vector3, ca: float, sa: float, len: float, w: float, bx: Vector3, by: Vector3, bz: Vector3) -> Vector3:
+	var m := c.cross(n)
+	var sum := 0.0
+	var mean := 0.0
+	for i in range(-6, 7):
+		var th := i * GRIP[2]
+		var f := (c * (len - ca * l.la) - (n * cos(th) + m * sin(th)) * sa * l.la).normalized()
+		var y := f.dot(by)
+		var flat := Vector2(f.dot(bx), f.dot(bz)).length()
+		var de := atan2(f.dot(bz), -f.dot(bx))
+		var roll := GRIP[0] * sin(de) * minf(1.0, flat * 1.6)
+		var slant := -0.22 + GRIP[1] * clampf(y + 0.22, -1.0, 1.0)
+		var bend := acos(clampf((flat * cos(de - roll) + y * slant) / sqrt(1.0 + slant * slant), -1.0, 1.0))
+		var k := exp(-(bend * bend * GRIP[3] + th * th * GRIP[4]))
+		sum += k
+		mean += k * th
+	mean *= w / sum
+	return n * cos(mean) + m * sin(mean)
 
 func _leg(p: PackedFloat32Array, l: Limb, left: bool) -> void:
 	var o := 24 if left else 27

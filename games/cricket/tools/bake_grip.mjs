@@ -1,14 +1,15 @@
-// Works out how the bat face turns in every batting clip, and writes js/grip.js and ../cricket-godot/assets/player/grip.json.
+// Works out how the bat face turns in every batting clip, and writes js/grip.js.
 // The clips say where the bat points and which way the face looks at contact. Between those moments this finds the turn of the handle
 // that keeps both wrists closest to straight and never spins suddenly. Run it again after changing a batting clip or the arms in rig.js:
 //   node tools/bake_grip.mjs            (needs Playwright with Chromium)
+// The Godot version has its own clips: see ../cricket-godot/tools/dump_clips.gd, which hands them over as a file.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), type = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' };
-fs.writeFileSync(root + '/js/grip.js', 'export const GRIP = {};\n'); // measure the clips as they were written
+const [, , given, target] = process.argv; if (!given) fs.writeFileSync(root + '/js/grip.js', 'export const GRIP = {};\n'); // measure the clips as they were written
 const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]) + (q.url.endsWith('/') ? 'index.html' : '')); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': type[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0);
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage(); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction('window.PE&&!document.getElementById("load")', { timeout: 60000 });
-const out = await p.evaluate(async () => {
-  const A = PE; A.g.lock = 1; A.frame = () => { }; const { CLIPS } = await import('/js/anims.js'), { NCH } = await import('/js/rig.js'), { Vector3 } = await import('three'), V = (...a) => new Vector3(...a);
+const out = await p.evaluate(async given => {
+  const A = PE; A.g.lock = 1; A.frame = () => { }; const CLIPS = given || (await import('/js/anims.js')).CLIPS, { NCH } = await import('/js/rig.js'), { Vector3 } = await import('three'), V = (...a) => new Vector3(...a); for (const c of Object.values(given || {})) c.sample = (t, q) => { const x = Math.min(t / .005, c.v.length / NCH - 1.001), i = Math.floor(x), f = x - i; for (let j = 0; j < NCH; j++) q[j] = c.v[i * NCH + j] * (1 - f) + c.v[(i + 1) * NCH + j] * f; };
   const r = A.g.lineup(A.teams[0], [A.teams[0].xi[0]], { roles: ['bat'] })[0].rig, M = r.m, T = V(), U = V(), DT = .02, N = 36, ST = 2 * Math.PI / N, res = {}; r.mirror = false; let lift = null;
   for (const name of ['lift', ...Object.keys(CLIPS).filter(n => n !== 'lift')]) {
     const c = CLIPS[name]; if (c.loop) continue; const n = Math.round(c.dur / DT) + 1, P = []; let used = false; for (let i = 0; i < n; i++) { const q = new Float32Array(NCH); c.sample(Math.min(c.dur, i * DT), q); P.push(q); used ||= q[43] > .6 || q[44] > .6; } if (!used) continue;
@@ -27,6 +28,6 @@ const out = await p.evaluate(async () => {
     for (let q = 0; q < 14; q++) a = a.map((v, i) => { const s = (a[Math.max(0, i - 1)] + 2 * v + a[Math.min(n - 1, i + 1)]) / 4, w = near(i); return au[i] === null ? s : s + wrap(au[i] - s) * w * w; }); a[0] = start;
     const R3 = v => [v.x, v.y, v.z].map(x => +x.toFixed(3)), F = a.map((x, i) => face(i, x)); if (name === 'lift') lift = F[n - 1].clone(); res[name] = { bf: F.map(R3).flat() }; if (fix) res[name].bd = D.map(R3).flat(); if (hip) res[name].hip = P.map(q => R3(V(q[0], q[1], q[2]))).flat();
   } return res;
-});
+}, given ? JSON.parse(fs.readFileSync(given, 'utf8')) : null);
 await b.close(); srv.close(); const q = s => s.replace(/"(\w+)":/g, '$1:').replace(/([[,-])0\./g, '$1.');
-fs.writeFileSync(root + '/js/grip.js', '// Made by tools/bake_grip.mjs: the direction of the bat face (bf) every 0.02 s of each batting clip, of the bat (bd) where the clip swung it too suddenly, and of the hips (hip) where they have to help the arms reach the ball.\nexport const GRIP = {\n' + Object.entries(out).map(([k, v]) => `  ${k}: ${q(JSON.stringify(v))}`).join(',\n') + '\n};\n'); fs.writeFileSync(root + '/../cricket-godot/assets/player/grip.json', JSON.stringify(out)); console.log(Object.keys(out).length + ' clips'); process.exit(0);
+if (given) fs.writeFileSync(target, '## Made by ../cricket/tools/bake_grip.mjs: how the bat face turns in each batting clip, every 0.02 s.\nclass_name Grip\nstatic var DATA := {\n' + Object.entries(out).map(([k, v]) => `\t"${k}": ${JSON.stringify(v)}`).join(',\n') + '\n}\n'); else fs.writeFileSync(root + '/js/grip.js', '// Made by tools/bake_grip.mjs: the direction of the bat face (bf) every 0.02 s of each batting clip, of the bat (bd) where the clip swung it too suddenly, and of the hips (hip) where they have to help the arms reach the ball.\nexport const GRIP = {\n' + Object.entries(out).map(([k, v]) => `  ${k}: ${q(JSON.stringify(v))}`).join(',\n') + '\n};\n'); console.log(Object.keys(out).length + ' clips'); process.exit(0);
