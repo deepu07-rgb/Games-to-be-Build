@@ -32,6 +32,7 @@ Every key can be changed in Settings, Choose keys. These are the starting ones.
 | Run | R to run, C to send back | On-screen buttons |
 | Bowl | Move the marker, 1 to 8 picks the ball, Space starts the run-up and Space again at the crease | Drag the marker or tap a length, then tap Bowl twice |
 | Field | G for the next setting, F to move fielders, B for over or round the wicket | Field and Style tabs |
+| Camera | V switches between television, behind the batter, and high | Settings, Batting camera |
 | Other | Tab for the scorecard, Esc pauses | Menu |
 
 On a phone the game asks to be turned sideways, and goes full screen when a match starts if the browser allows it. iPhones only allow that after Share, Add to Home Screen. Touch buttons can be resized and swapped left to right in Settings.
@@ -47,6 +48,7 @@ Upload `index.html`, `manifest.json`, `css`, `js`, `lib` and `assets` to any sta
 - `js/rig.js`, `js/anims.js`, `js/stadium.js`, `js/post.js`, `js/game.js`: players, movement, ground, picture processing, cameras.
 - `js/moves.js`: the newer strokes and all celebration lists. `js/keys.js`: key choices. `js/device.js`: full screen and turning the phone.
 - `js/match.js`, `js/app.js`, `js/ui.js`, `js/talk.js`, `js/audio.js`: match flow, menus, scorecards, commentary, sound.
+- `assets/snd`: crowd reactions, loops and music. `js/audio.js` decides ball by ball what the stands do. `tools/music` has the scores and mixing scripts.
 - `tools/`: Blender scripts for the stands and the packer for the players. The players are built by `../cricket-godot/tools/make_player.py`; `pack_body.py` turns its `player_export.json` into `assets/body.json`. `make_player.py`, `pack_player.py` and `player.glb` are the older body, still used when the stands are rendered.
 
 ## Tests
