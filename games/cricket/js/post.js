@@ -26,7 +26,7 @@ void main(){vec3 c=texture2D(m,u).rgb;vec3 e=(texture2D(m,u+vec2(px.x,0.)).rgb+t
 if(kb>0.){vec4 b=texture2D(bk,u);c=mix(c,b.rgb,smoothstep(.4,1.4,b.a));}
 if(ka>0.){float o=mix(1.,texture2D(ao,u).r,ka);c*=mix(vec3(o),vec3(1.),.12*vec3(1.,.6,.4)*(1.-o)+0.);}
 c+=texture2D(gl,u).rgb*kg;c*=wb*ex;vec2 q=u-.5;c*=1.-dot(q,q)*vg;c=aces(c*1.02);
-float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.10),0.);c=mix(c,c*c*(3.-2.*c),.16);
+float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.03),0.);c=mix(c,c*c*(3.-2.*c),.06);
 c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+t*61.,vec2(.06711056,.00583715))))-.5;gl_FragColor=vec4(c+n*.012,1.);}`, { m: V(null), ao: V(null), gl: V(null), bk: V(null), px: V(new THREE.Vector2()), ex: V(1), kg: V(.10), ka: V(1), kb: V(0), t: V(0), vg: V(.55), wb: V(this.warm) });
     // smooths edges left jagged by the lens blur
     this.mAA = mat(`varying vec2 u;uniform sampler2D m;uniform vec2 px;float L(vec3 c){return dot(c,vec3(.299,.587,.114));}

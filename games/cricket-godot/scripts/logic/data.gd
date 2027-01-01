@@ -339,6 +339,14 @@ static func _shuffle(a: Array, r: Callable) -> Array:
 		a[j] = x
 	return a
 
+## Which of the master bodies a player has: 2 fast bowler, 1 power batter, 0 spinner and slighter players.
+static func _body_of(p, i: int) -> int:
+	if is_pace(p.bowl) and p.bw > 75:
+		return 2
+	if p.pow >= 80:
+		return 1
+	return 0 if is_spin(p.bowl) and p.bw > 75 or p.role == "WK" else i % 2 * 2
+
 static func _deal_looks(id: String, players: Array) -> void:
 	var r := JS.rng(JS.text_hash(id + "looks"))
 	var h: Array
@@ -366,6 +374,7 @@ static func _deal_looks(id: String, players: Array) -> void:
 		l.bs = b[i]
 		l.beard = BEARDS[b[i]][1]
 		l.h = snappedf((170 + 2 * rank) / 182.0, 0.001)
+		l.build = _body_of(players[i], i)
 
 ## Saves from before these looks: players nobody had edited take the new ones.
 static func fresh_looks(teams: Array) -> void:

@@ -189,6 +189,8 @@ export const HAIRS = ['Short', 'Full', 'Cropped', 'Tousled', 'Curly', 'Collar le
 export const BEARDS = [['Clean shaven', 0, 0], ['Stubble', .35, 0], ['Short beard', .65, 0], ['Full beard', 1, 0], ['Moustache', 1, 1], ['Goatee', 1, 2], ['Chin strap', .9, 3], ['Moustache and stubble', 1, 4], ['Thick beard', 1, 0, 0], ['Long beard', 1, 0, 1]];
 export const beardOf = L => L.bs ?? [0, .35, .65, 1].reduce((a, v, i, q) => Math.abs(v - (L.beard || 0)) < Math.abs(q[a] - (L.beard || 0)) ? i : a, 0);
 const shuffle = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// which of the master bodies a player has: 2 fast bowler, 1 power batter, 0 spinner and slighter players
+const bodyOf = (p, i) => isPace(p.bowl) && p.bw > 75 ? 2 : p.pow >= 80 ? 1 : isSpin(p.bowl) && p.bw > 75 || p.role === 'WK' ? 0 : i % 2 * 2;
 function dealLooks(id, P) {
   const r = rng(hash(id + 'looks')), n = P.length; let H, B;
   for (let k = 0; k < 200; k++) {
@@ -197,10 +199,10 @@ function dealLooks(id, P) {
     if (new Set(P.map((p, i) => H[i] * 10 + B[i])).size === n) break;
   }
   const key = P.map(p => r() + (isPace(p.bowl) && p.bw > 75 ? .45 : p.role === 'WK' ? -.35 : 0)), rank = key.map(k => key.filter(q => q < k).length); // fast bowlers tend to be tall, keepers short
-  P.forEach((p, i) => { p.look.style = H[i]; p.look.bs = B[i]; p.look.beard = BEARDS[B[i]][1]; p.look.h = +((170 + 2 * rank[i]) / 182).toFixed(3); });
+  P.forEach((p, i) => { p.look.style = H[i]; p.look.bs = B[i]; p.look.beard = BEARDS[B[i]][1]; p.look.h = +((170 + 2 * rank[i]) / 182).toFixed(3); p.look.build = bodyOf(p, i); });
 }
 // saves from before these looks: players nobody had edited take the new ones
-export function freshLooks(teams) { const D = buildTeams(), old = buildTeams(true); for (const t of teams) for (const p of t.players) { if (!p.look || p.look.bs !== undefined) continue; const f = T => T.find(q => q.id === t.id)?.players.find(q => q.id === p.id)?.look, a = f(old), b = f(D); if (a && ['tone', 'hair', 'style', 'beard', 'h', 'build'].every(k => a[k] === p.look[k])) Object.assign(p.look, { style: b.style, bs: b.bs, beard: b.beard, h: b.h }); } }
+export function freshLooks(teams) { const D = buildTeams(), old = buildTeams(true); for (const t of teams) for (const p of t.players) { if (!p.look || p.look.bs !== undefined) continue; const f = T => T.find(q => q.id === t.id)?.players.find(q => q.id === p.id)?.look, a = f(old), b = f(D); if (a && ['tone', 'hair', 'style', 'beard', 'h', 'build'].every(k => a[k] === p.look[k])) Object.assign(p.look, { style: b.style, bs: b.bs, beard: b.beard, h: b.h, build: b.build }); } }
 export function buildTeams(plain) {
   return RAW.map(t => {
     const used = new Set();

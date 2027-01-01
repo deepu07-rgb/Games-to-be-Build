@@ -30,11 +30,11 @@ def app(W,n,w):
         a=l.split(); W[int(a[0])]+=w*np.array([float(x) for x in a[1:4]])
 GR=json.load(open(D+'mesh_metadata/basemesh_vertex_groups.json'))
 def grp(n): return np.concatenate([np.arange(a,b+1) for a,b in GR[n]])
-def build(eth,muscle,weight,extra=()):
+def build(eth,muscle,weight,extra=(),age='young'):
     W=V.copy()
-    for k,w in eth.items(): app(W,f'macrodetails/{k}-male-young',w)
+    for k,w in eth.items(): app(W,f'macrodetails/{k}-male-{age}',w)
     for m,mw in muscle.items():
-        for q,qw in weight.items(): app(W,f'macrodetails/universal-male-young-{m}muscle-{q}weight',mw*qw)
+        for q,qw in weight.items(): app(W,f'macrodetails/universal-male-{age}-{m}muscle-{q}weight',mw*qw)
     for n,w in extra: app(W,n,w)
     W=W/10
     gy=W[grp('body')][:,1].min(); W[:,1]-=gy
@@ -42,9 +42,14 @@ def build(eth,muscle,weight,extra=()):
 M=[('chin/chin-jaw-drop-decr',.0)]
 def opt(l):
     return [(n,w) for n,w in l if os.path.exists(D+'targets/'+n+'.target.gz')]
-BUILDS=[build({'caucasian':.55,'african':.15,'asian':.30},{'average':.4,'max':.6},{'average':1},opt([('head/head-square',.45),('chin/chin-prominent-incr',.5),('chin/chin-width-incr',.5),('chin/chin-height-incr',.3),('chin/chin-prominent-in',.0),('eyebrows/eyebrows-trans-down',.7),('eyebrows/eyebrows-trans-forward',.4),('forehead/forehead-nubian-decr',.3),('nose/nose-scale-horiz-incr',.25),('nose/nose-hump-incr',.35),('neck/neck-scale-horiz-incr',.6),('neck/neck-scale-depth-incr',.4),('head/head-age-incr',.35)])),
-        build({'caucasian':.9,'asian':.1},{'average':.7,'max':.3},{'average':.6,'min':.4},opt([('head/head-rectangular',.6),('chin/chin-prominent-incr',.6),('chin/chin-width-incr',.4),('eyebrows/eyebrows-trans-down',.9),('eyebrows/eyebrows-trans-forward',.5),('nose/nose-scale-vert-incr',.4),('nose/nose-hump-incr',.5),('neck/neck-scale-horiz-incr',.4),('head/head-age-incr',.45),('cheek/l-cheek-volume-decr',.5),('cheek/r-cheek-volume-decr',.5)])),
-        build({'african':.8,'caucasian':.2},{'max':.9,'average':.1},{'average':.75,'max':.25},opt([('head/head-square',.6),('chin/chin-width-incr',.6),('eyebrows/eyebrows-trans-down',.6),('neck/neck-scale-horiz-incr',.8),('neck/neck-scale-depth-incr',.5),('head/head-age-incr',.3)]))]
+# an athlete's frame, which every player shares: shoulders, chest and back from sport, firm arms and stomach
+def frame(sh,back,chest,arm,waist,tone): return [('torso/measure-shoulder-dist-incr',sh),('torso/torso-muscle-dorsi-incr',back),('torso/torso-muscle-pectoral-incr',chest),('torso/measure-waist-circ-decr',waist),('stomach/stomach-tone-incr',tone)]+[(f'arms/{s}-{p}-muscle-incr',arm*k) for s in 'lr' for p,k in (('upperarm-shoulder',1.3),('upperarm',1),('lowerarm',.8))]
+BASE=({'average':.5,'max':.5},{'average':.85,'min':.15}) # muscle and weight: fielder, spin bowler
+BUILDS=[build({'caucasian':.55,'african':.15,'asian':.30},*BASE,opt(frame(.55,.35,.30,.45,.15,.5)+[('head/head-square',.45),('chin/chin-prominent-incr',.5),('chin/chin-width-incr',.5),('chin/chin-height-incr',.3),('chin/chin-prominent-in',.0),('eyebrows/eyebrows-trans-down',.7),('eyebrows/eyebrows-trans-forward',.4),('forehead/forehead-nubian-decr',.3),('nose/nose-scale-horiz-incr',.25),('nose/nose-hump-incr',.35),('neck/neck-scale-horiz-incr',.6),('neck/neck-scale-depth-incr',.4),('head/head-age-incr',.35)])),
+        build({'caucasian':.55,'african':.15,'asian':.30},{'max':.95,'average':.05},{'average':.60,'max':.40},opt(frame(.55,.55,.45,.85,0,.4)+[('neck/neck-scale-horiz-incr',.8),('neck/neck-scale-depth-incr',.5)])), # the power batter
+        build({'caucasian':.45,'african':.35,'asian':.20},{'max':.9,'average':.1},{'average':.8,'min':.2},opt(frame(.55,.85,.50,.65,.45,.8)+[('neck/neck-scale-horiz-incr',.65),('neck/neck-scale-depth-incr',.4)])), # the fast bowler: wide back, narrow waist
+        build({'caucasian':.6,'asian':.4},{'average':.9,'min':.1},{'average':.35,'max':.65},opt(frame(.55,0,0,0,0,0)+[('stomach/stomach-pregnant-incr',.28),('neck/neck-scale-horiz-incr',.6),('neck/neck-scale-depth-incr',.5)]),'old')] # the umpire
+NBU=len(BUILDS)-1
 B0=BUILDS[0]
 def J(n,W=B0): return W[grp(n)].mean(0)
 # ---------- faces: differences from the base body, only above the collar ----------
@@ -57,6 +62,8 @@ FACES=[ # skin photo, ethnic mix, features
  ('af', {'african':.80,'caucasian':.20}, [('head/head-square',.5),('chin/chin-width-incr',.4),('nose/nose-scale-vert-incr',.3),('forehead/forehead-scale-vert-incr',.3)]),
  ('eu', {'caucasian':.95,'asian':.05}, [('head/head-rectangular',.5),('chin/chin-prominent-incr',.4),('nose/nose-scale-vert-incr',.3),('cheek/~cheek-volume-decr',.4),('mouth/mouth-upperlip-volume-decr',.3)]),
  ('eu', {'caucasian':1.0}, [('head/head-oval',.5),('nose/nose-point-up',.4),('nose/nose-scale-horiz-decr',.3),('chin/chin-cleft-incr',.5),('eyes/~eye-scale-incr',.2),('head/head-scale-horiz-decr',.3)]),
+ ('sa', {'caucasian':.6,'african':.10,'asian':.30}, [('head/head-age-incr',.5),('head/head-round',.4),('nose/nose-scale-horiz-incr',.35),('nose/nose-hump-incr',.3),('cheek/~cheek-volume-incr',.3)],'old'), # the two umpires
+ ('sb', {'caucasian':.97,'asian':.03}, [('head/head-age-incr',.6),('head/head-rectangular',.4),('nose/nose-scale-vert-incr',.35),('cheek/~cheek-volume-decr',.3)],'old'),
 ]
 COMMON=[('head/head-square',.25),('chin/chin-prominent-incr',.35),('chin/chin-width-incr',.25),('eyebrows/eyebrows-trans-down',.22),('eyebrows/eyebrows-trans-forward',.35),('forehead/forehead-nubian-decr',.3),('neck/neck-scale-horiz-incr',.6),('neck/neck-scale-depth-incr',.4),('head/head-age-incr',.2)]
 def feats(l):
@@ -65,12 +72,12 @@ def feats(l):
     for n,w in r: assert os.path.exists(D+'targets/'+n+'.target.gz'),n
     return r
 NKy=J('joint-neck')[1]
-def faceDelta(eth,fe):
-    W=build(eth,{'average':.4,'max':.6},{'average':1},feats(COMMON+fe)); d=W-B0
+def faceDelta(eth,fe,age='young'):
+    W=build(eth,*BASE,feats(COMMON+fe),age); d=W-B0
     hb=grp('body'); # bring the collar line together, then fade
     ring=hb[abs(B0[hb][:,1]-(NKy+.01))<.02]; ring=ring[abs(B0[ring][:,0])<.09]; d=d-d[ring].mean(0)
     k=np.clip((B0[:,1]-(NKy+.0))/.07,0,1); k=(k*k*(3-2*k))*(abs(B0[:,0])<.16); return d*k[:,None]
-DF=[faceDelta(e,f) for _,e,f in FACES]; log('faces',[float(abs(d).max().round(4)) for d in DF])
+DF=[faceDelta(*f[1:]) for f in FACES]; log('faces',[float(abs(d).max().round(4)) for d in DF])
 WJ=json.load(open(D+'rigs/standard/weights.game_engine.json'))['weights']
 bones=[]; bi={}
 def bone(n,par,h): bi[n]=len(bones); bones.append(dict(name=n,parent=bi.get(par,-1),head=[float(x) for x in h]))
@@ -107,7 +114,7 @@ BW[bs>0]/=bs[bs>0][:,None]
 bodyF=[i for i,g in enumerate(FG) if g=='body']
 bvh=BVHTree.FromPolygons([Vector(p) for p in B0],[FV[i] for i in bodyF])
 hk=np.clip((B0[:,1]-NKy)/.07,0,1); hk=(hk*hk*(3-2*hk))*(abs(B0[:,0])<.16)
-DB=[(W-B0)*(1-hk[:,None]) for W in BUILDS[1:]]+DF; NT=len(DB) # two builds, then seven faces
+DB=[(W-B0)*(1-hk[:,None]) for W in BUILDS[1:]]+DF; NT=len(DB) # three builds, then nine faces
 def nearest(P):
     """weights and build deltas for arbitrary points from nearest body face"""
     W=np.zeros((len(P),NB)); D1=np.zeros((NT,len(P),3))
@@ -365,7 +372,7 @@ v,t=tube([[0,HC[1]+Rc[1]-.002,HC[2]],[0,HC[1]+Rc[1]+.003,HC[2]]],.006,8); g.add(
 g=Gear(); Rh=Rcap+[.004,.006,.004]; (v,t),e=dome(Rh,capy); v,t=facing(v,t,HC); g.add(v,t,'cap',{'head':1})
 rows=[]
 for k in range(5):
-    f=k/4; rows.append([[HC[0]+(p[0]-HC[0])*(1+f*.72),p[1]-.004-.030*f**1.5+.006*math.sin(3*2*math.pi*j/24)*f,HC[2]+(p[2]-HC[2])*(1+f*.62)] for j,p in enumerate(e)])
+    f=k/4; rows.append([[HC[0]+(p[0]-HC[0])*(1+f*.62),p[1]-.004-.030*f**1.5+.006*math.sin(3*2*math.pi*j/24)*f,HC[2]+(p[2]-HC[2])*(1+f*.62)] for j,p in enumerate(e)])
 v,t=facing(*grid(rows,True),up=True); g.add(v,t,'cap',{'head':1})
 rows=[[[HC[0]+(p[0]-HC[0])*1.012,p[1]+dy,HC[2]+(p[2]-HC[2])*1.012] for p in e] for dy in(.018,-.002)]; v,t=facing(*grid(rows,True),HC); g.add(v,t,'captrim',{'head':1}); g.headDelta('hat')
 Rm=HR+np.array([.026,.030,.030]); 
@@ -609,15 +616,15 @@ def normals(m,P):
     N=W[ids]; return N/(np.linalg.norm(N,axis=1)[:,None]+1e-12)
 HEADY=('beard','tail','head','neck','eyes','hair','brow','lash','cap','hat','helmet','lo_head','lo_neck')
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from keep_joints import keep
-for b in(0,1):
+for b in range(NBU):
     for n,d in keep({n:(m['D'][b],m['W']) for n,m in mods.items()}).items(): mods[n]['D']=np.array(mods[n]['D']); mods[n]['D'][b]=d
 out={};tot=0
 for n,m in mods.items():
     W=m['W']; ix=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,ix,1); w[w<.03]=0; w/=w.sum(1)[:,None]; ix=np.where(w>0,ix,0); uv=m['uv'].copy(); uv[:,1]=1-uv[:,1]
-    o=dict(P=b64(m['P'],'<f4'),N=b64(m['N'],'<f4'),T=b64(tangents(m),'<f4'),U=b64(uv,'<f4'),A=b64(np.c_[m['ao'],m['edge']],'<f4'),J=b64(ix,'<i4'),W=b64(w,'<f4'),I=b64(m['T'],'<i4'),Q=b64(m['part'],'<f4'),D=[b64(d,'<f4') for d in m['D'][:2]])
+    o=dict(P=b64(m['P'],'<f4'),N=b64(m['N'],'<f4'),T=b64(tangents(m),'<f4'),U=b64(uv,'<f4'),A=b64(np.c_[m['ao'],m['edge']],'<f4'),J=b64(ix,'<i4'),W=b64(w,'<f4'),I=b64(m['T'],'<i4'),Q=b64(m['part'],'<f4'),D=[b64(d,'<f4') for d in m['D'][:NBU]])
     if n.startswith(HEADY):
-        o['F']=[b64(d,'<f4') for d in m['D'][2:]]
-        if n in('head','lo_head'): bn=normals(m,m['P']); o['FN']=[b64(normals(m,m['P']+d)-bn,'<f4') for d in m['D'][2:]]
+        o['F']=[b64(d,'<f4') for d in m['D'][NBU:]]
+        if n in('head','lo_head'): bn=normals(m,m['P']); o['FN']=[b64(normals(m,m['P']+d)-bn,'<f4') for d in m['D'][NBU:]]
     out[n]=o; tot+=len(m['T'])
 bl=[[b['name'],b['parent'],[x-y for x,y in zip(b['head'],bones[b['parent']]['head'] if b['parent']>=0 else (0,0,0))]] for b in bones]
-json.dump(dict(parts=out,bones=bl,faces=[f[0] for f in FACES],headC=HC.tolist(),headR=HR.tolist()),open(OUT+'player_export.json','w')); log('done',tot,'triangles')
+json.dump(dict(parts=out,bones=bl,faces=[f[0] for f in FACES],headC=HC.tolist(),headR=HR.tolist()),open(OUT+'player_export.json','w')); json.dump(dict(bones=bl,points=extra),open(OUT+'skeleton.json','w')); log('done',tot,'triangles')

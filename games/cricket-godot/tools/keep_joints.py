@@ -34,7 +34,7 @@ if __name__ == '__main__':
         for c in range(4):
             np.add.at(m, (np.arange(len(j)), j[:, c]), w[:, c])
         W[k] = m
-    for b in (0, 1):
+    for b in range(len(js['parts']['shirt']['D'])):
         for k, d in keep({k: (raw(p['D'][b], '<f4', 3), W[k]) for k, p in js['parts'].items()}).items():
             js['parts'][k]['D'][b] = base64.b64encode(d.astype('<f4').tobytes()).decode()
     json.dump(js, open(f, 'w'))

@@ -105,7 +105,9 @@ func dress(who, team, o: Dictionary) -> void:
 		mods = PlayerModel.KIT.fielder + ",collar,hat" + brow
 		far = PlayerModel.KIT.far + ",hat"
 		s = 0.99
-		_build = 1
+		_build = 3 # the umpires have a body and faces of their own
+		_face = 7 + k
+		F.photo = "skin_sb" if k else "skin_sa"
 		mirror = false
 		mat.set_shader_parameter("decal", null)
 	else:

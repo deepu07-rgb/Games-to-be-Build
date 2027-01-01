@@ -35,7 +35,7 @@ func _init() -> void:
 			uv.append(Vector2(uvs[i * 2], uvs[i * 2 + 1]))
 		o.uv = uv
 		var base := vectors(p.P)
-		for b in 3:
+		for b in 1 + p.D.size():
 			var vs := base.duplicate()
 			if b:
 				var d := vectors(p.D[b - 1])
