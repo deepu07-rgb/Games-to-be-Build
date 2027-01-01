@@ -51,7 +51,7 @@ for name, p in d['parts'].items():
     o['I'] = put(I.astype('<u2'))
     o['ni'] = len(I)
     o['D'] = deltas(p['D'])
-    for k in ('F', 'FN'):
+    for k in ('F', 'FN', 'E', 'EN'):
         if k in p:
             o[k] = deltas(p[k])
     parts[name] = o

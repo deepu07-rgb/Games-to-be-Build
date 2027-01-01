@@ -2,15 +2,15 @@
 // Every bone's rest rotation is identity, so a bone's world rotation maps rest space straight to posed space.
 import * as THREE from 'three';
 
-export const PART = { skin: 0, lips: 1, eyew: 2, iris: 3, pupil: 4, hair: 5, shirt: 6, shtrim: 7, trouser: 8, shoe: 9, sole: 10, cap: 11, captrim: 12, helmet: 13, grille: 14, pad: 15, padtrim: 16, glove: 17, glovetrim: 18 };
-const NPART = 19;
+export const PART = { skin: 0, lips: 1, eyew: 2, iris: 3, pupil: 4, hair: 5, shirt: 6, shtrim: 7, trouser: 8, shoe: 9, sole: 10, cap: 11, captrim: 12, helmet: 13, grille: 14, pad: 15, padtrim: 16, glove: 17, glovetrim: 18, gum: 19, teeth: 20 };
+const NPART = 21;
 
 // ---------------------------------------------------------------- pose channels
-export const CH = { hip: [0, 3], hipR: [3, 3], sp: [6, 3], hd: [9, 3], lh: [12, 3], rh: [15, 3], le: [18, 3], re: [21, 3], lf: [24, 3], rf: [27, 3], lfr: [30, 2], rfr: [32, 2], bat: [34, 3], bd: [37, 3], bf: [40, 3], gl: [43, 1], gr: [44, 1], lc: [45, 1], rc: [46, 1], hsl: [47, 1], hsr: [48, 1], kn: [49, 2], lw: [51, 2], rw: [53, 2], ptl: [55, 1], ptr: [56, 1] };
-export const NCH = 57;
+export const CH = { hip: [0, 3], hipR: [3, 3], sp: [6, 3], hd: [9, 3], lh: [12, 3], rh: [15, 3], le: [18, 3], re: [21, 3], lf: [24, 3], rf: [27, 3], lfr: [30, 2], rfr: [32, 2], bat: [34, 3], bd: [37, 3], bf: [40, 3], gl: [43, 1], gr: [44, 1], lc: [45, 1], rc: [46, 1], hsl: [47, 1], hsr: [48, 1], kn: [49, 2], lw: [51, 2], rw: [53, 2], ptl: [55, 1], ptr: [56, 1], cup: [57, 1] };
+export const NCH = 58;
 export const REST = new Float32Array(NCH);
 export function setPose(P, o) { for (const k in o) { const c = CH[k]; const v = o[k]; if (!c) throw new Error('bad channel ' + k); if (c[1] === 1) P[c[0]] = v; else for (let i = 0; i < c[1]; i++) if (v[i] !== undefined && v[i] !== null) P[c[0] + i] = v[i]; } return P; }
-setPose(REST, { hip: [0, .912, 0], hipR: [0, 0, 0], sp: [0, .02, 0], hd: [0, 0, 0], lh: [.27, .80, .06], rh: [-.27, .80, .06], le: [.5, -.1, -1], re: [-.5, -.1, -1], lf: [.11, 0, .08], rf: [-.11, 0, .08], lfr: [.12, 0], rfr: [-.12, 0], bat: [-.2, .8, .2], bd: [0, -1, 0], bf: [0, 0, 1], gl: 0, gr: 0, lc: .35, rc: .35, hsl: 0, hsr: 0, kn: [0, 0], lw: [0, 0], rw: [0, 0], ptl: 0, ptr: 0 });
+setPose(REST, { hip: [0, .912, 0], hipR: [0, 0, 0], sp: [0, .02, 0], hd: [0, 0, 0], lh: [.27, .80, .06], rh: [-.27, .80, .06], le: [.5, -.1, -1], re: [-.5, -.1, -1], lf: [.11, 0, .08], rf: [-.11, 0, .08], lfr: [.12, 0], rfr: [-.12, 0], bat: [-.2, .8, .2], bd: [0, -1, 0], bf: [0, 0, 1], gl: 0, gr: 0, lc: .35, rc: .35, hsl: 0, hsr: 0, kn: [0, 0], lw: [0, 0], rw: [0, 0], ptl: 0, ptr: 0, cup: 0 });
 export const pose = o => setPose(REST.slice(), o);
 
 // Hand shapes. lc and rc in an animation go from 0 open, through .35 hanging loose and .8 holding a ball, to 1 fist. ptl and ptr point the index finger.
@@ -27,7 +27,7 @@ export const HAND = {
 
 // ---------------------------------------------------------------- tiny vector maths on plain arrays (no allocation in the hot path)
 const V = () => new THREE.Vector3();
-const _x = V(), _y = V(), _z = V(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _n = V(), _p = V(), _f = V(), _g = V(), _h = V();
+const _u2 = V(), _w2 = V(), _v = V(), _x = V(), _y = V(), _z = V(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _n = V(), _p = V(), _f = V(), _g = V(), _h = V();
 const mA = new THREE.Matrix4(), mB = new THREE.Matrix4();
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
 function basisQ(out, prim, sec) { // orthonormal basis with x=prim, z=prim×sec
@@ -39,7 +39,7 @@ export class PlayerModel {
   static async load(base) {
     const m = new PlayerModel(), js = await (await fetch(base + 'body.json')).json(), buf = Uint8Array.from(atob(js.bin), c => c.charCodeAt(0)).buffer;
     const move = (d, n) => { const A = new (d.b === 2 ? Int16Array : Int8Array)(buf, d.at, d.n * n * 3), k = d.s / (d.b === 2 ? 32767 : 127); return Array.from({ length: d.n }, (_, i) => ({ a: A.subarray(i * n * 3, (i + 1) * n * 3), k })); }; m.mods = {};
-    for (const [name, p] of Object.entries(js.parts)) { const n = p.n, q = new Uint16Array(buf, p.P, n * 3), P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = p.lo[i % 3] + q[i] / 65535 * p.sz[i % 3]; const nq = new Int8Array(buf, p.N, n * 3), N = Float32Array.from(nq, v => v / 127); m.mods[name] = { n, P, N, T: new Int8Array(buf, p.T, n * 4), U: new Uint16Array(buf, p.U, n * 2), A: new Uint8Array(buf, p.A, n * 3), J: new Uint8Array(buf, p.J, n * 4), W: new Uint8Array(buf, p.W, n * 4), I: new Uint16Array(buf, p.I, p.ni), D: move(p.D, n), F: p.F ? move(p.F, n) : null, FN: p.FN ? move(p.FN, n) : null }; }
+    for (const [name, p] of Object.entries(js.parts)) { const n = p.n, q = new Uint16Array(buf, p.P, n * 3), P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = p.lo[i % 3] + q[i] / 65535 * p.sz[i % 3]; const nq = new Int8Array(buf, p.N, n * 3), N = Float32Array.from(nq, v => v / 127); m.mods[name] = { n, P, N, T: new Int8Array(buf, p.T, n * 4), U: new Uint16Array(buf, p.U, n * 2), A: new Uint8Array(buf, p.A, n * 3), J: new Uint8Array(buf, p.J, n * 4), W: new Uint8Array(buf, p.W, n * 4), I: new Uint16Array(buf, p.I, p.ni), D: move(p.D, n), F: p.F ? move(p.F, n) : null, FN: p.FN ? move(p.FN, n) : null, E: p.E ? move(p.E, n) : null, EN: p.EN ? move(p.EN, n) : null }; }
     m.bones = js.bones.map(([name, parent, o]) => ({ name, parent, off: new THREE.Vector3(...o) }));
     for (const b of m.bones) { b.head = b.off.clone(); if (b.parent >= 0) b.head.add(m.bones[b.parent].head); }
     m.bi = Object.fromEntries(m.bones.map((b, i) => [b.name, i])); m.pts = js.points; m.headC = js.headC; m.headR = js.headR; m.geoCache = new Map(); m._prep(); return m;
@@ -56,7 +56,7 @@ export class PlayerModel {
       this.L[s] = {
         la: du.length(), lb: df.length(), qU: basisQ(new THREE.Quaternion(), du, df).invert(), qF: null,
         du: du.normalize(), df: df.normalize(), clav: u.clone().sub(H('clav_' + s)),
-        qH: basisQ(new THREE.Quaternion(), fd, dn).invert(), fd: fd.clone().normalize(), dn, palm: fd.clone().multiplyScalar(.85).addScaledVector(dn, -.028), handLen: fd.length(),
+        qH: basisQ(new THREE.Quaternion(), fd, dn).invert(), fd: fd.clone().normalize(), dn, palm: fd.clone().multiplyScalar(.85).addScaledVector(dn, -.028), handLen: fd.length(), palmLen: fd.length() * .85,
         lt: dt.length(), lc: dc.length(), dt: dt.normalize(), dc: dc.normalize(), ankle: a.clone(), ball: new THREE.Vector3(b.x, 0, b.z + .03), curl: P('f51_' + s).sub(P('f21_' + s)).normalize(), wc: P('f21_' + s).sub(P('f51_' + s)).normalize()
       };
       // forearm rest basis uses the same bend normal as the upper arm
@@ -86,11 +86,12 @@ export class PlayerModel {
   geometry(kind, build = 0, face = 0) { // build: 0 fielder and spin bowler, 1 power batter, 2 fast bowler, 3 umpire. face: one of seven heads, or 7 and 8 for umpires
     const key = kind + '|' + build + '|' + face, old = this.geoCache.get(key); if (old) { this.geoCache.delete(key); this.geoCache.set(key, old); return old; }
     const g = new THREE.BufferGeometry(), groups = kind.split('/').map(l => l.split(',').filter(Boolean).map(n => this.mods[n])), all = groups.flat(); let nv = 0, ni = 0; for (const m of all) { nv += m.n; ni += m.I.length; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), T = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), A = new Uint8Array(nv * 4), J = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, k = 0;
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), T = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), A = new Uint8Array(nv * 4), J = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, k = 0; const X = [0, 1, 2, 3].map(() => new Int8Array(nv * 4)), XN = [1, 2].map(() => new Int8Array(nv * 4));
     groups.forEach((ms, gi) => { const k0 = k; for (const m of ms) {
       const o = v * 3; P.set(m.P, o); N.set(m.N, o); const add = (B, d) => { for (let i = 0; i < d.a.length; i++) B[o + i] += d.a[i] * d.k; }; if (build) add(P, m.D[build - 1]); if (m.F) add(P, m.F[face]); if (m.FN) add(N, m.FN[face]);
+      if (m.E) m.E.forEach((d, e) => { const q = d.k / EXS * 127, X0 = X[e]; for (let i = 0; i < m.n; i++) for (let j = 0; j < 3; j++) X0[(v + i) * 4 + j] = Math.max(-127, Math.min(127, Math.round(d.a[i * 3 + j] * q))); }); if (m.EN) [1, 2].forEach((e, z) => { const d = m.EN[e], q = d.k * 63; for (let i = 0; i < m.n; i++) for (let j = 0; j < 3; j++) XN[z][(v + i) * 4 + j] = Math.max(-127, Math.min(127, Math.round(d.a[i * 3 + j] * q))); });
       T.set(m.T, v * 4); U.set(m.U, v * 2); J.set(m.J, v * 4); W.set(m.W, v * 4); for (let i = 0; i < m.n; i++) { A[(v + i) * 4] = m.A[i * 3]; A[(v + i) * 4 + 1] = m.A[i * 3 + 1]; A[(v + i) * 4 + 2] = m.A[i * 3 + 2]; } for (let i = 0; i < m.I.length; i++) I[k + i] = m.I[i] + v; v += m.n; k += m.I.length; } g.addGroup(k0, k - k0, gi); });
-    const at = (n, a, c, u) => g.setAttribute(n, new THREE.BufferAttribute(a, c, u)); at('position', P, 3); at('normal', N, 3); at('tangent', T, 4, true); at('uv', U, 2, true); at('aInfo', A, 4, false); at('skinIndex', J, 4); at('skinWeight', W, 4, true); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.6);
+    const at = (n, a, c, u) => g.setAttribute(n, new THREE.BufferAttribute(a, c, u)); at('position', P, 3); at('normal', N, 3); at('tangent', T, 4, true); at('uv', U, 2, true); at('aInfo', A, 4, false); X.forEach((a, i) => at('ex' + i, a, 4, true)); XN.forEach((a, i) => at('en' + i, a, 4, true)); at('skinIndex', J, 4); at('skinWeight', W, 4, true); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .9, 0), 1.6);
     this.geoCache.set(key, g); if (this.geoCache.size > 60) { const [k2, g2] = this.geoCache.entries().next().value; this.geoCache.delete(k2); g2.dispose(); } return g;
   }
 }
@@ -108,16 +109,20 @@ const C3 = h => new THREE.Color(h);
 const NOISE = `
 float hs3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hs3(i),hs3(i+vec3(1,0,0)),f.x),mix(hs3(i+vec3(0,1,0)),hs3(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs3(i+vec3(0,0,1)),hs3(i+vec3(1,0,1)),f.x),mix(hs3(i+vec3(0,1,1)),hs3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
-const VHEAD = '#include <common>\nattribute vec4 aInfo; flat varying float vPart; varying vec3 vRest; varying float vRestN; varying vec2 vShade;';
+const EXS = .03; // metres that a full-scale expression movement stands for
+const EXV = `#include <begin_vertex>
+if(uEx.x+uEx.y+uEx.z+uEx.w>.001) transformed+=(ex0.xyz*uEx.x+ex1.xyz*uEx.y+ex2.xyz*uEx.z+ex3.xyz*uEx.w)*${EXS.toFixed(3)};`;
+const VHEAD = '#include <common>\nattribute vec4 aInfo,ex0,ex1,ex2,ex3,en0,en1; uniform vec4 uEx; flat varying float vPart; varying vec3 vRest; varying float vRestN; varying vec2 vShade;';
 // skin, kit and equipment for one player in a single material
 export function playerMaterial(tex, look, blank) {
   const m = new THREE.MeshStandardMaterial({ map: tex.skin.sa, normalMap: tex.cloth, side: THREE.DoubleSide, metalness: 0, roughness: 1 });
   const cols = []; for (let i = 0; i < NPART; i++) cols.push(new THREE.Color(1, 1, 1));
-  const U = m.userData.U = { uCol: { value: cols }, uK2: { value: C3('#fff') }, uK3: { value: C3('#fff') }, uPat: { value: 0 }, uBeard: { value: .5 }, uBs: { value: 0 }, uHairC: { value: C3('#120c08') }, uDecal: { value: blank }, uRim: { value: 0 }, uBlue: { value: 0 }, tMask: { value: tex.mask }, tKnit: { value: tex.knit }, tBits: { value: tex.bits } };
+  const U = m.userData.U = { uCol: { value: cols }, uK2: { value: C3('#fff') }, uK3: { value: C3('#fff') }, uPat: { value: 0 }, uBeard: { value: .5 }, uBs: { value: 0 }, uHairC: { value: C3('#120c08') }, uDecal: { value: blank }, uRim: { value: 0 }, uEx: { value: new THREE.Vector4() }, uBlue: { value: 0 }, tMask: { value: tex.mask }, tKnit: { value: tex.knit }, tBits: { value: tex.bits } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', VHEAD)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=normalize(objectNormal+(en0.xyz*uEx.y+en1.xyz*uEx.z)*2.);')
+      .replace('#include <begin_vertex>', EXV + `
 vPart=aInfo.x; vRest=position; vRestN=normal.z; vShade=aInfo.yz/255.;
 if(aInfo.x<.5&&abs(position.x)>.165&&position.y>1.05){ float ta=(abs(position.x)-.185)*.66-(position.y-1.37)*.752; transformed-=normal*.016*smoothstep(.195,.165,ta); } // keep the upper arm inside the sleeve
 if(aInfo.x<.5&&abs(position.x)<.165&&position.y>1.2) transformed-=normal*.02*smoothstep(1.445,1.40,position.y); // and the chest inside the shirt`);
@@ -142,8 +147,9 @@ int pt=int(vPart+.5); vec3 c=uCol[pt],nm=vec3(.5,.5,1.); float gRough=.8,gSpec=1
 if(pt<2){ // skin: a photograph, in this player's tone
   vec3 t=texture2D(map,uv0).rgb/.35; vec4 k=texture2D(tMask,uv0); float bd=clamp(k.b*whisk(uv0)*uBeard*1.15,0.,1.),hd=smoothstep(.1,.9,(1.-k.a)*2.);
   c*=mix(t,vec3(dot(t,vec3(.33))),.1); c*=mix(1.04,.80,smoothstep(.12,.55,dot(uCol[0],vec3(.3,.6,.1)))); float st=ns3(vRest*vec3(900.,260.,420.)),sk=ns3(vRest*vec3(160.,60.,90.)); hd*=clamp(.66+.5*st-.35*(1.-smoothstep(.55,1.,hd)),0.,1.); c=mix(c,uHairC*(.55+.5*sk)*mix(1.,.42,smoothstep(.08,.35,dot(uHairC,vec3(.33))))+uCol[0]*.05,max(bd*.82,hd*.92)); float hairy=max(bd,hd),oil=smoothstep(.035,.0,abs(vRest.x))*smoothstep(1.53,1.58,vRest.y);
-  gRough=mix(.50-.07*oil,.80,hairy); gSpec=.9; nm.xy=k.rg; nDep=1.1*smoothstep(9.,2.,dist); }
-else if(pt==2){ c=texture2D(map,uv0+vec2(uBlue*.24740,0.)).rgb*mix(.42,.85,ao); gRough=.08; gSpec=1.2; }
+  gRough=mix(.50-.07*oil,.80,hairy); gSpec=.9; nm.xy=k.rg; nDep=.62*smoothstep(9.,2.,dist); }
+else if(pt==2){ c=pow(texture2D(map,uv0+vec2(uBlue*.24740,0.)).rgb,vec3(.86))*mix(.62,.98,ao); ao=mix(.62,1.,ao); gRough=.07; gSpec=1.5; }
+else if(pt==19){ c*=mix(.25,1.,smoothstep(.06,.13,vRest.z)); gRough=.35; } else if(pt==20){ c*=mix(.45,1.1,smoothstep(.10,.125,vRest.z)); ao=mix(.9,1.,ao); gRough=.28; }
 else if(pt==5){ c=uHairC*(.7+.6*ns3(vRest*vec3(500.,90.,500.))); gRough=.7; }
 else if(pt==6||pt==8){ // knitted shirt with name and number; trousers
   vec3 f=texture2D(normalMap,uv0).rgb,w=texture2D(tKnit,uv0*62.).rgb; float near=smoothstep(5.,1.2,dist),crease=mix(.66,1.10,f.b);
@@ -165,29 +171,31 @@ diffuseColor.rgb=min(c,vec3(.76))*mix(.45,1.,ao);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
 #if NUM_DIR_LIGHTS > 0
-if(pt<2){ float nl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.62,.16,.07)*exp(-pow((nl-.03)/.24,2.))*.10; }
+if(pt<2){ float nl=dot(normal,directionalLights[0].direction); reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.46,.17,.09)*exp(-pow((nl-.03)/.24,2.))*.07; }
 #endif
 if(pt==6||pt==8||pt==11) reflectedLight.indirectDiffuse*=1.+pow(1.-nv,3.5)*.6;
 reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao; reflectedLight.directDiffuse*=mix(1.,ao,.25); if(pt<2) reflectedLight.indirectDiffuse*=1.55; }`);
   };
-  m.customProgramCacheKey = () => 'player5';
+  m.customProgramCacheKey = () => 'player6';
   // hair, eyebrows and eyelashes: strands cut out of a photograph, in the player's hair colour
   const hm = m.userData.hair = new THREE.MeshStandardMaterial({ map: tex.bits, side: THREE.DoubleSide, roughness: .52, metalness: 0, alphaToCoverage: true });
   hm.onBeforeCompile = s => {
-    s.uniforms.uHairC = U.uHairC;
-    s.vertexShader = s.vertexShader.replace('#include <common>', VHEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart=aInfo.x; vRest=position; vRestN=normal.z; vShade=aInfo.yz/255.;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vPart; varying vec3 vRest; varying float vRestN; varying vec2 vShade; uniform vec3 uHairC;')
-      .replace('#include <map_fragment>', `vec4 t=texture2D(map,vMapUv); float hA=clamp(t.a*mix(1.5,1.15,smoothstep(7.,1.5,vViewPosition.z)),0.,1.); hA=clamp((hA-.38)/max(fwidth(hA),.0001)+.5,0.,1.); if(hA<.06) discard;
-diffuseColor.rgb=mix(uHairC*(t.g/.42)*1.15+.002,vec3(.006),step(vPart,4.9))*mix(.35,1.,vShade.x);`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.7;')
+    s.uniforms.uHairC = U.uHairC; s.uniforms.uEx = U.uEx;
+    s.vertexShader = s.vertexShader.replace('#include <common>', VHEAD).replace('#include <begin_vertex>', EXV + '\nvPart=aInfo.x; vRest=position; vRestN=normal.z; vShade=aInfo.yz/255.;').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif(aInfo.x>4.9&&uv.x>.75&&abs(uv.y-.5)>.25) objectNormal=normalize(position-vec3(0.,1.665,.03));');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vPart; varying vec3 vRest; varying float vRestN; varying vec2 vShade; uniform vec3 uHairC;' + NOISE)
+      .replace('#include <map_fragment>', `vec4 t=texture2D(map,vMapUv); float hA=clamp(t.a*mix(1.5,1.15,smoothstep(7.,1.5,vViewPosition.z)),0.,1.); hA=clamp((hA-.38)/max(fwidth(hA),.0001)+.5,0.,1.); bool curl=vMapUv.x>.75&&abs(vMapUv.y-.5)>.25&&vPart>4.9; float cn=0.; if(curl){ cn=mix(ns3(vRest*420.),ns3(vRest*900.+7.),.4); hA=clamp(hA*3.,0.,1.); } if(hA<.06) discard;
+float lk=curl?.5+2.2*smoothstep(.25,.8,cn):pow(t.g/.42,1.7); diffuseColor.rgb=mix((uHairC*1.25+.0035)*lk,vec3(.006),step(vPart,4.9))*mix(.35,1.,vShade.x);`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(curl){ normal=normalize(normal+(vec3(ns3(vRest*380.+3.),ns3(vRest*380.+11.),ns3(vRest*380.+23.))-.5)*1.5); roughnessFactor=.95; }')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=curl?.5:.34;')
       .replace('#include <opaque_fragment>', 'gl_FragColor=vec4(outgoingLight,hA);');
   };
-  hm.customProgramCacheKey = () => 'hair3';
+  hm.customProgramCacheKey = () => 'hair6';
   applyLook(m, look); return m;
 }
 export function applyLook(m, L) {
   const U = m.userData.U, c = U.uCol.value, P = PART, S = C3(L.skin);
   c[P.skin].copy(S); c[P.lips].copy(S).multiply(new THREE.Color(.92, .62, .60)); c[P.eyew].set('#d9d4cc'); U.uBlue.value = L.blue ? 1 : 0; c[P.iris].set(L.iris || '#3a2413'); c[P.pupil].set('#050505'); c[P.hair].set(L.hair);
+  c[P.gum].set('#3a0f0e'); c[P.teeth].set('#d8d2c4');
   c[P.shirt].set(L.shirt); c[P.shtrim].set(L.k3 || L.k2); c[P.trouser].set(L.trouser); c[P.shoe].set(L.shoe || '#f2f2f2'); c[P.sole].set(L.sole || '#e8e8e8'); c[P.cap].set(L.cap); c[P.captrim].set(L.cap).multiplyScalar(.78); c[P.helmet].set(L.cap); c[P.grille].set('#c9ced6');
   c[P.pad].set(L.pad || '#f3f3f0'); c[P.padtrim].set(L.padTrim || '#dcdcd8'); c[P.glove].set(L.glove || '#f5f5f2'); c[P.glovetrim].set(L.gloveTrim || L.k2);
   U.uK2.value.set(L.k2); U.uK3.value.set(L.k3 || L.k2); U.uPat.value = L.pat || 0; U.uBeard.value = L.beard ?? .4; U.uBs.value = L.bs || 0; U.uHairC.value.set(L.hair); U.uRim.value = L.stripe ? 1 : 0;
@@ -240,7 +248,7 @@ export function makeBat(c1 = '#c0392b', c2 = '#f4d03f') {
 // ---------------------------------------------------------------- skeleton instance
 const _s = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), soft = (d, L, s) => d > L - s ? L - s * Math.exp(-(d - L + s) / s) : d; // a limb comes to full stretch gently: without this the last centimetre snaps the knee or elbow straight
 export class Rig {
-  static G = [1.2, .9, .2, 4, .5, .16]; // batting grip: how far a hand turns round the handle and slants along it to keep the wrist straight, elbow step in radians, how much a bent wrist and a moved elbow each count, and how far the shoulder goes with a hand at full stretch
+  static G = [1, .9, .2, 4, .5, .16]; // batting grip: how far a hand turns round the handle and slants along it to keep the wrist straight, elbow step in radians, how much a bent wrist and a moved elbow each count, and how far the shoulder goes with a hand at full stretch
   constructor(model, geo, mat) {
     this.m = model; const bs = this.bones = model.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.copy(b.off); return o; });
     model.bones.forEach((b, i) => { if (b.parent >= 0) bs[b.parent].add(bs[i]); });
@@ -252,6 +260,8 @@ export class Rig {
     this.palmL = new THREE.Vector3(); this.palmR = new THREE.Vector3(); this.holdL = new THREE.Vector3(); this.holdR = new THREE.Vector3(); // middle of the palm, and of a ball held in it
     this.lq = bs.map(() => new THREE.Quaternion()); this.miss = new THREE.Vector3();
   }
+  // A hand goes round the handle with its forearm, so the wrist stays straight. Where the forearm runs along the handle the way round means little, so the hand keeps the turn it had.
+  _roll(j, a, flat) { const k = this.rolls ||= {}, dt = this.dt; if (!(dt > 0) || k[j] === undefined) return k[j] = a; let d = a - k[j]; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); const most = dt * 14 * Math.min(1, flat * 1.5); return k[j] += Math.max(-most, Math.min(most, d)); }
   attachBat(b) { this.bat = b; this.group.add(b); }
   // Swings a batting elbow round the line from shoulder to wrist until the forearm runs into the hand, keeping near the pose's own elbow (n).
   // All positions are weighed together rather than picking the best one, so the elbow never jumps from one frame to the next.
@@ -259,7 +269,7 @@ export class Rig {
     const yb = _f.set(0, 1, 0).applyQuaternion(this.batQ), xb = _g.set(1, 0, 0).applyQuaternion(this.batQ), zb = _h.set(0, 0, 1).applyQuaternion(this.batQ), m = _p.crossVectors(c, n); let sum = 0, mean = 0;
     for (let i = -6; i <= 6; i++) {
       const th = i * Rig.G[2], F = _b.copy(c).multiplyScalar(d - ca * l.la).addScaledVector(n, -sa * l.la * Math.cos(th)).addScaledVector(m, -sa * l.la * Math.sin(th)).normalize();
-      const x = F.dot(xb), y = F.dot(yb), z = F.dot(zb), flat = Math.hypot(x, z), de = Math.atan2(z, -x), turn = Rig.G[0] * Math.sin(de) * Math.min(1, flat * 1.6), sl = -.22 + Rig.G[1] * Math.max(-1, Math.min(1, y + .22)); // as in grip
+      const x = F.dot(xb), y = F.dot(yb), z = F.dot(zb), flat = Math.hypot(x, z), de = Math.atan2(z, -x), turn = de, sl = -.22 + Rig.G[1] * Math.max(-1, Math.min(1, y + .22)); // as in grip
       const bend = Math.acos(Math.max(-1, Math.min(1, (flat * Math.cos(de - turn) + y * sl) / Math.hypot(1, sl)))), k = Math.exp(-(bend * bend * Rig.G[3] + th * th * Rig.G[4])); sum += k; mean += k * th;
     }
     mean *= w / sum; n.multiplyScalar(Math.cos(mean)).addScaledVector(m, Math.sin(mean));
@@ -283,19 +293,23 @@ export class Rig {
         q2.copy(basisQ(q3, fdir, dors)).multiply(l.qH); hq = q2;
         _a.copy(_f).lerp(_b.copy(this.batP).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.batQ), -along).sub(_n.copy(l.palm).applyQuaternion(q2)), w); // wrist so the palm sits on the handle
       };
-      _f.copy(_a); let fi; for (let pass = w > 0 ? 0 : 1; pass < 2; pass++) {
-      if (w > 0 && !pass) grip(0, -.22); else if (w > 0) {
-        const F = _g.copy(l.df).applyQuaternion(R[fi]), yb = _y.set(0, 1, 0).applyQuaternion(this.batQ), up = F.dot(yb), H = _h.copy(l.fd).applyQuaternion(q2); F.addScaledVector(yb, -up); H.addScaledVector(yb, -H.dot(yb)).normalize();
+      // On the bat the hand first counts as part of the forearm: shoulder, elbow and handle make the arm, which gives a straight wrist.
+      // Then the hand is laid on the handle facing that way, and the arm is solved again to the wrist.
+      _f.copy(_a); const off = w > 0 ? l.palmLen * w : 0, cup = P[57] * (1 - w), sg = left ? 1 : -1; let fi, cq = null; if (cup > 0) { const D = _b.subVectors(_a, X[ci]).normalize(), k = cup * Math.min(1, Math.max(0, (.95 - Math.abs(D.x)) / .25)); _e.normalize().lerp(_b.set(sg * .42, -1, -.2), k); }
+      for (let pass = w > 0 || cup > 0 ? 0 : 1; pass < 2; pass++) { const lb = pass ? l.lb : l.lb + off;
+      if (w <= 0) { if (pass && cup > 0) { const F = _g.copy(l.df).applyQuaternion(R[fi]); cq = this._cup(l, sg, F, _a.y - X[ci].y); _b.copy(l.hold).applyQuaternion(cq); if (Math.abs(F.x) < .8) _b.x += sg * .02; _a.addScaledVector(_n.subVectors(_f, X[ci]).normalize(), .075 * cup).addScaledVector(_b, -cup); } }
+      else if (!pass) _a.copy(_f).lerp(_b.copy(this.batP).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.batQ), -along), w); else {
+        grip(0, -.22); const F = _g.copy(l.df).applyQuaternion(R[fi]), yb = _y.set(0, 1, 0).applyQuaternion(this.batQ), up = F.dot(yb), H = _h.copy(l.fd).applyQuaternion(q2); F.addScaledVector(yb, -up); H.addScaledVector(yb, -H.dot(yb)).normalize();
         const flat = F.length(), roll = Math.atan2(_n.crossVectors(H, F).dot(yb), H.dot(F)); // what is left of the forearm's direction across the handle
-        grip(Rig.G[0] * Math.sin(roll) * Math.min(1, flat * 1.6), -.22 + Rig.G[1] * Math.max(-1, Math.min(1, up + .22)));
+        _v.copy(X[fi]); grip(this._roll(left ? 0 : 1, roll, flat), -.22 + Rig.G[1] * Math.max(-1, Math.min(1, up + .22)));
       }
       // shoulder: clavicle lifts and swings towards the target, and goes with it at full stretch
       _b.copy(l.clav).applyQuaternion(chest).add(X[ci]); _c.subVectors(_a, _b); const dist = _c.length(); _c.normalize(); _n.copy(l.clav).applyQuaternion(chest).normalize();
-      const reach = Math.min(1, dist / (l.la + l.lb)); const k = .16 + .16 * Math.max(0, _c.y) * reach + Rig.G[5] * Math.max(0, Math.min(1, (dist / (l.la + l.lb) - .84) / .26));
+      const reach = Math.min(1, dist / (l.la + lb)); const k = .16 + .16 * Math.max(0, _c.y) * reach + Rig.G[5] * Math.max(0, Math.min(1, (dist / (l.la + lb) - .84) / .26));
       q3.setFromUnitVectors(_n, _y.copy(_n).lerp(_c, k * reach).normalize()); R[ci].copy(chest).premultiply(q3);
-      const ui = this._child('uarm_' + s, 'clav_' + s), S = X[ui]; _c.subVectors(_a, S); let d = soft(_c.length(), (l.la + l.lb) * .999, w > .5 ? .008 : .03); if (d < .12) d = .12; _c.normalize();
-      const ca = (l.la * l.la + d * d - l.lb * l.lb) / (2 * l.la * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); _n.copy(_e).addScaledVector(_c, -_e.dot(_c)); if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_c, _c.y); const sure = Math.min(1, _n.length() / (_e.length() || 1)); _n.normalize();
-      if (w > 0 && pass) this._elbow(l, _c, _n, ca, sa, d, w, left); if (pass) this._swing(left ? 0 : 1, _c, _n, sure);
+      const ui = this._child('uarm_' + s, 'clav_' + s), S = X[ui]; _c.subVectors(_a, S); let d = soft(_c.length(), (l.la + lb) * .999, w > .5 ? .008 : .03); if (d < .12) d = .12; _c.normalize();
+      const ca = Math.min(1, (l.la * l.la + d * d - lb * lb) / (2 * l.la * d)), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); if (w > 0 && pass) _e.subVectors(_v, S).normalize(); _n.copy(_e).addScaledVector(_c, -_e.dot(_c)); if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_c, _c.y); const sure = Math.min(1, _n.length() / (_e.length() || 1)); _n.normalize();
+      if (!pass && w > 0) this._elbow(l, _c, _n, ca, sa, d, w, left); if (pass) this._swing(left ? 0 : 1, _c, _n, sure);
       const dirU = _d.copy(_c).multiplyScalar(ca).addScaledVector(_n, sa); const dirF = _b.copy(_c).multiplyScalar(d).addScaledVector(dirU, -l.la).normalize();
       _p.crossVectors(_c, _n).negate(); // bend normal
       R[ui].copy(basisQ(q3, dirU, _y.crossVectors(_p, dirU).clone())).multiply(l.qU);
@@ -304,13 +318,23 @@ export class Rig {
       const hi = this._child('hand_' + s, 'farm_' + s); if (w > .6) { _n.subVectors(X[hi], _a); const e = _n.lengthSq(); if (e > most) { most = e; this.miss.copy(_n); } }
       // free hand orientation: forearm plus wrist flex / twist
       const wo = left ? 51 : 53; q0.copy(R[fi]).multiply(l.wr); if (P[wo] || P[wo + 1]) { q1.setFromAxisAngle(l.wc, P[wo] * (left ? 1 : -1)); q0.multiply(q1); q1.setFromAxisAngle(l.df, P[wo + 1]); q0.multiply(q1); }
-      if (hq) { q0.slerp(hq, w); // share the wrist twist with the forearm so it does not candy-wrap
+      if (cq) q0.slerp(cq, cup); if (hq) q0.slerp(hq, w); if (hq || cq) { // share the wrist twist with the forearm so it does not candy-wrap
         q1.copy(R[fi]).invert().multiply(q0); const pr = q1.x * l.df.x + q1.y * l.df.y + q1.z * l.df.z; const tw = 2 * Math.atan2(pr, q1.w); const t2 = tw > Math.PI ? tw - 2 * Math.PI : tw < -Math.PI ? tw + 2 * Math.PI : tw; q3.setFromAxisAngle(l.df, t2 * .6); R[fi].multiply(q3); }
       R[hi].copy(q0);
       this._fingers(left ? 0 : 1, l, P[left ? 45 : 46], w, P[left ? 55 : 56]);
       (left ? this.palmL : this.palmR).copy(l.palm).applyQuaternion(R[hi]).add(X[hi]); (left ? this.holdL : this.holdR).copy(l.hold).applyQuaternion(R[hi]).add(X[hi]);
     }
   }
+  // Hands ready for a catch or a pick-up, little fingers together and palms towards the ball: facing forward for a low one, up for one that drops in
+  // at the chest or the eyes. Above the head the hands turn over, thumbs together and palms forward. The fingers go on from the forearm as far as
+  // that allows. F: the forearm's direction, h: how far the hand is above the shoulder. Returns the turn of the hand.
+  _cup(l, sg, F, h) {
+    const T = Rig.CUP; let i = 0; while (i < T.length - 2 && h > T[i + 1][0]) i++; const u = Math.max(0, Math.min(1, (h - T[i][0]) / (T[i + 1][0] - T[i][0]))), el = Math.atan2(F.y, Math.hypot(F.z, F.x * .5) * (F.z < 0 ? -1 : 1)), an = Math.max(el + .95, Math.min(el + 2.1, T[i][1] + (T[i + 1][1] - T[i][1]) * u)), v = Math.max(0, Math.min(1, (h - .34) / .18)), o = v * v * (3 - 2 * v);
+    const N = _h.set(-sg * (.24 * (1 - o) + 3 * o * (1 - o) + .12 * o), Math.sin(an) * (1 - o) + .25 * o, Math.cos(an) * (1 - o) + .97 * o).normalize();
+    const f = _u2.copy(F); f.x -= Math.max(-.6, Math.min(.6, f.x)) * .75; f.normalize(); _w2.copy(f).addScaledVector(N, -f.dot(N)).normalize(); f.lerp(_w2, .7).normalize(); return this.cqs[sg > 0 ? 0 : 1].copy(basisQ(Rig.q3, f, _w2.copy(N).negate())).multiply(l.qH);
+  }
+  static CUP = [[-1, .1], [-.6, .55], [-.25, .9], [0, 1.25], [.2, 1.7]]; // which way the palms face (radians above straight ahead) at each height
+  cqs = [new THREE.Quaternion(), new THREE.Quaternion()];
   _child(name, par, q) { const i = this.m.bi[name], p = this.m.bi[par]; this.X[i].copy(this.m.off[i]).applyQuaternion(this.R[p]).add(this.X[p]); if (q) this.R[i].copy(q); return i; }
   // An elbow or knee can sit anywhere on a circle round the line from its root to the hand or foot. As that line swings past the side the
   // elbow points to, the best place on the circle can jump to the far side: a real arm turns there, it does not jump. c: the line, n: the wish
@@ -318,7 +342,7 @@ export class Rig {
     const k = this.pole ||= {}, o = k[j], dt = this.dt; if (!o) { k[j] = n.clone(); return; } if (!(dt > 0)) { o.copy(n); return; }
     o.addScaledVector(c, -o.dot(c)); if (o.lengthSq() < 1e-4) { o.copy(n); return; } o.normalize(); const a = Math.atan2(_s.crossVectors(o, n).dot(c), o.dot(n)), most = dt * (4 + 12 * sure), st = Math.max(-most, Math.min(most, a * (1 - Math.exp(-dt * (6 + 40 * sure))))); o.applyAxisAngle(c, st).normalize(); n.copy(o);
   }
-  flip() { this.mirror = this.was = !this.mirror; const k = this.pole; if (k) { [k[0], k[1]] = [k[1], k[0]]; [k[2], k[3]] = [k[3], k[2]]; for (const v of Object.values(k)) if (v) v.x *= -1; } } // drawn the other way round, limbs staying where they are
+  flip() { this.mirror = this.was = !this.mirror; const k = this.pole; this.rolls = null; if (k) { [k[0], k[1]] = [k[1], k[0]]; [k[2], k[3]] = [k[3], k[2]]; for (const v of Object.values(k)) if (v) v.x *= -1; } } // drawn the other way round, limbs staying where they are
   _trunk(P) { const { bi } = this.m, R = this.R, q0 = Rig.q0; this.X[bi.pelvis].set(P[0], P[1], P[2]); R[bi.pelvis].setFromEuler(eul.set(P[4], P[3], P[5], 'YXZ')); q0.setFromEuler(eul.set(P[7] / 3, P[6] / 3, P[8] / 3, 'YXZ')); let prev = 'pelvis'; for (const n of ['spine1', 'spine2', 'spine3']) { const i = this._child(n, prev); R[i].copy(R[bi[prev]]).multiply(q0); prev = n; } }
   // rewrites where a hand is (i: 12 left, 15 right) from the room to the chest or back, without moving it
   space(P, i, to) { this._trunk(P); const left = i === 12, hs = left ? 47 : 48, w = P[hs], ci = this._child(left ? 'clav_l' : 'clav_r', 'spine3'), R = this.R[this.m.bi.spine3], X = this.X[ci];
@@ -334,7 +358,7 @@ export class Rig {
     _x.crossVectors(_d, _n); if (_x.lengthSq() < 1e-6) _x.set(1, 0, 0); _x.normalize(); _z.crossVectors(_x, _d).normalize(); // x = -y×z with y=-d
     _y.copy(_d).negate(); _x.crossVectors(_y, _z); this.batQ.setFromRotationMatrix(mA.makeBasis(_x, _y, _z)); this.batP.set(P[34], P[35], P[36]);
     // arms. If a hand cannot quite reach the handle the bat gives way to it, and the arms are done once more.
-    this.miss.set(0, 0, 0); const pl = this.pole?.[0], pr = this.pole?.[1]; if (pl && pr) { _u.copy(pl); _w.copy(pr); } this._arms(P, gl, gr); for (let k = 0; k < 3 && this.miss.lengthSq() > 2e-5; k++) { if (pl && pr) { pl.copy(_u); pr.copy(_w); } this.batP.add(this.miss); this.miss.set(0, 0, 0); this._arms(P, gl, gr); }
+    this.miss.set(0, 0, 0); const pl = this.pole?.[0], pr = this.pole?.[1]; const K = this.rolls, k0 = K?.[0], k1 = K?.[1]; if (pl && pr) { _u.copy(pl); _w.copy(pr); } this._arms(P, gl, gr); for (let k = 0; k < 3 && this.miss.lengthSq() > 2e-5; k++) { if (pl && pr) { pl.copy(_u); pr.copy(_w); } if (K) { K[0] = k0; K[1] = k1; } this.batP.add(this.miss); this.miss.set(0, 0, 0); this._arms(P, gl, gr); }
     // legs
     for (const s of ['l', 'r']) {
       const l = L[s], left = s === 'l', o = left ? 24 : 27, ro = left ? 30 : 32, yaw = P[ro], pit = P[ro + 1];
@@ -371,8 +395,8 @@ Rig.q0 = new THREE.Quaternion(); Rig.q1 = new THREE.Quaternion(); Rig.q2 = new T
 
 // module lists for each role
 export const KIT = {
-  fielder: 'head,neck,arms,hands,eyes,shirt,trousers,shoes',
-  batter: 'head,neck,arms,eyes,shirt,trousers,shoes,helmet,padsBat,glovesBat',
-  keeper: 'head,neck,arms,eyes,shirt,trousers,shoes,padsKeep,glovesKeep',
+  fielder: 'head,mouth,teeth,neck,arms,hands,eyes,shirt,trousers,shoes',
+  batter: 'head,mouth,teeth,neck,arms,eyes,shirt,trousers,shoes,helmet,padsBat,glovesBat',
+  keeper: 'head,mouth,teeth,neck,arms,eyes,shirt,trousers,shoes,padsKeep,glovesKeep',
   far: 'lo_head,lo_neck,lo_arms,lo_hands,lo_shirt,lo_trousers,lo_shoes'
 };

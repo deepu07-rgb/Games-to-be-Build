@@ -65,7 +65,7 @@ FACES=[ # skin photo, ethnic mix, features
  ('sa', {'caucasian':.6,'african':.10,'asian':.30}, [('head/head-age-incr',.5),('head/head-round',.4),('nose/nose-scale-horiz-incr',.35),('nose/nose-hump-incr',.3),('cheek/~cheek-volume-incr',.3)],'old'), # the two umpires
  ('sb', {'caucasian':.97,'asian':.03}, [('head/head-age-incr',.6),('head/head-rectangular',.4),('nose/nose-scale-vert-incr',.35),('cheek/~cheek-volume-decr',.3)],'old'),
 ]
-COMMON=[('head/head-square',.25),('chin/chin-prominent-incr',.35),('chin/chin-width-incr',.25),('eyebrows/eyebrows-trans-down',.22),('eyebrows/eyebrows-trans-forward',.35),('forehead/forehead-nubian-decr',.3),('neck/neck-scale-horiz-incr',.6),('neck/neck-scale-depth-incr',.4),('head/head-age-incr',.2)]
+COMMON=[('head/head-square',.25),('chin/chin-prominent-incr',.35),('chin/chin-width-incr',.25),('eyebrows/eyebrows-trans-forward',.12),('eyes/~eye-scale-incr',.28),('forehead/forehead-nubian-decr',.3),('neck/neck-scale-horiz-incr',.6),('neck/neck-scale-depth-incr',.4),('head/head-age-incr',.12),('expression/units/caucasian/mouth-corner-puller',.16),('expression/units/caucasian/eye-left-slit',.10),('expression/units/caucasian/eye-right-slit',.10)]
 def feats(l):
     r=[]
     for n,w in l: r+= [(n.replace('~',s+'-'),w) for s in 'lr'] if '~' in n else [(n,w)]
@@ -78,6 +78,16 @@ def faceDelta(eth,fe,age='young'):
     ring=hb[abs(B0[hb][:,1]-(NKy+.01))<.02]; ring=ring[abs(B0[ring][:,0])<.09]; d=d-d[ring].mean(0)
     k=np.clip((B0[:,1]-(NKy+.0))/.07,0,1); k=(k*k*(3-2*k))*(abs(B0[:,0])<.16); return d*k[:,None]
 DF=[faceDelta(*f[1:]) for f in FACES]; log('faces',[float(abs(d).max().round(4)) for d in DF])
+# ---------- expressions: how every face moves, mixed live in the game: blink, smile, shout, strain ----------
+def expr(l):
+    W=np.zeros_like(V)
+    for n,w in l:
+        for q in ([n.replace('~',k) for k in('left','right')] if '~' in n else [n]): app(W,'expression/units/caucasian/'+q,w)
+    return W/10
+EXPR=[expr(l) for l in ([('eye-~-closure',1.)],
+ [('mouth-corner-puller',.95),('mouth-upward-retraction',.25),('mouth-part-later',.35),('eye-~-slit',.45),('eyebrows-~-up',.12)],
+ [('mouth-open',.62),('mouth-corner-puller',.35),('mouth-upward-retraction',.3),('eyebrows-~-down',.45),('eye-~-slit',.4),('nose-compression',.3)],
+ [('mouth-retraction',.55),('mouth-compression',.5),('eyebrows-~-down',.75),('eye-~-slit',.45),('nose-compression',.5)])]; NE=len(EXPR); log('expressions',[float(abs(d[grp('body')]).max().round(4)) for d in EXPR])
 WJ=json.load(open(D+'rigs/standard/weights.game_engine.json'))['weights']
 bones=[]; bi={}
 def bone(n,par,h): bi[n]=len(bones); bones.append(dict(name=n,parent=bi.get(par,-1),head=[float(x) for x in h]))
@@ -114,7 +124,7 @@ BW[bs>0]/=bs[bs>0][:,None]
 bodyF=[i for i,g in enumerate(FG) if g=='body']
 bvh=BVHTree.FromPolygons([Vector(p) for p in B0],[FV[i] for i in bodyF])
 hk=np.clip((B0[:,1]-NKy)/.07,0,1); hk=(hk*hk*(3-2*hk))*(abs(B0[:,0])<.16)
-DB=[(W-B0)*(1-hk[:,None]) for W in BUILDS[1:]]+DF; NT=len(DB) # three builds, then nine faces
+DB=[(W-B0)*(1-hk[:,None]) for W in BUILDS[1:]]+DF+EXPR; NT=len(DB) # three builds, nine faces, four expressions
 def nearest(P):
     """weights and build deltas for arbitrary points from nearest body face"""
     W=np.zeros((len(P),NB)); D1=np.zeros((NT,len(P),3))
@@ -132,7 +142,7 @@ def smooth(vals,faces,n,it):
     for _ in range(it): vals=.5*vals+.5*np.array([vals[x].mean(0) for x in nb])
     return vals
 
-PARTS=dict(skin=0,lips=1,eyew=2,iris=3,pupil=4,hair=5,shirt=6,shtrim=7,trouser=8,shoe=9,sole=10,cap=11,captrim=12,helmet=13,grille=14,pad=15,padtrim=16,glove=17,glovetrim=18)
+PARTS=dict(skin=0,lips=1,eyew=2,iris=3,pupil=4,hair=5,shirt=6,shtrim=7,trouser=8,shoe=9,sole=10,cap=11,captrim=12,helmet=13,grille=14,pad=15,padtrim=16,glove=17,glovetrim=18,gum=19,teeth=20)
 NEU=(.9,.02)
 mods={}
 def addmod(name,P,tris,uv,part,W,D1,N=None):
@@ -223,9 +233,9 @@ def proxy(n):
     b=gzip.open(ARA+'proxies/'+n+'.pack').read(); h=struct.unpack('<I',b[4:8])[0]; m=json.loads(b[8:8+h]); a={}
     for q in m['arrays']: a[q['name']]=np.frombuffer(b,{'Uint32Array':'<u4','Float32Array':'<f4','Uint8Array':'u1'}[q['type']],q['length'],8+h+q['offset'])
     r=a['refs'].reshape(-1,3).astype(int); w=a['weights'].reshape(-1,3); o=a['offsets'].reshape(-1,3); sc_=m['meta']['scale']
-    def fit(W): # the offsets follow the size of the body they are put on
-        k=np.array([abs(W[q[0],i]-W[q[1],i])/q[2] for i,q in enumerate(sc_)]); return (W[r]*w[...,None]).sum(1)+o*k
-    P=fit(B0); dl=np.array([fit(B0+d)-P for d in DB]); ww=(BW[r]*w[...,None]).sum(1); bad=ww.sum(1)<.5; ww=np.maximum(ww,0)
+    def fit(W,S=None): # the offsets follow the size of the body they are put on, but not an open mouth
+        S=W if S is None else S; k=np.array([abs(S[q[0],i]-S[q[1],i])/q[2] for i,q in enumerate(sc_)]); return (W[r]*w[...,None]).sum(1)+o*k
+    P=fit(B0); dl=np.array([fit(B0+d,B0 if i>=NT-NE else None)-P for i,d in enumerate(DB)]); ww=(BW[r]*w[...,None]).sum(1); bad=ww.sum(1)<.5; ww=np.maximum(ww,0)
     if bad.any(): ww[bad]=nearest(P[bad])[0]
     ww/=ww.sum(1)[:,None]; fs=np.cumsum(np.r_[0,a['faceSizes'].astype(int)]); fv=a['faceVerts'].astype(int); fu=a['faceUVs'].astype(int)
     F=[[int(x) for x in fv[fs[i]:fs[i+1]]] for i in range(len(fs)-1)]; FU=[[int(x) for x in fu[fs[i]:fs[i+1]]] for i in range(len(fs)-1)]
@@ -242,17 +252,42 @@ def put(name,q,uvf,part,keep=None,move=None,tris=None,sm=0,rigid=None):
     else: finish(name,o,part=part,sm=sm,W=(W,q['D'][:,ids]))
     return o
 quad=lambda x,y,s=.5:(lambda u:np.array([x+u[0]*s,1-(y+(1-u[1])*s)]))
-hp={k:proxy('hair_'+k) for k in('short01','short04')}
+hbv=BVHTree.FromPolygons([Vector(p) for p in B0],[FV[i] for i in headF])
+def sleek(q,k): # cut closer: every lock keeps its place, at a share of its height above the scalp, and lies flat where the hair begins
+    for i,p in enumerate(q['P']):
+        a=math.degrees(math.atan2(abs(p[0]),p[2]-HC[2])); hl=EY+np.interp(a,[0,25,42,55,68,80,92,105,125,180],[.060,.061,.058,.044,.028,-.008,.006,-.006,-.036,-.068]); e=np.clip((p[1]-hl)/.034,0,1); kk=k*(.22+.78*e)
+        co,no,fi,d=hbv.find_nearest(Vector(p)); co=np.array(co); out=(p-co)@np.array(no)>0
+        if out and d>.003: q['P'][i]=co+(p-co)*(.003+(d-.003)*kk)/d
+    return q
+hp={k:sleek(proxy('hair_'+k),.62) for k in('short01','short04')}
 HQ={'short01':quad(0,0),'short04':quad(0,.5)}
-for i,(k,q) in enumerate(hp.items()): put('hair%d'%i,q,HQ[k],'hair',rigid='head')
-for i,b in enumerate(('001','008','010')): put('brow%d'%i,proxy('eyebrows_eyebrow'+b),quad(.5+.125*(i%2),.5+.125*(i//2),.125),'hair',rigid='head')
+SHELL={'short01':lambda c,u:u[0]<.70,'short04':lambda c,u:u[1]>.385} # only the soft-edged shells: the loose clumps on top read as tiles
+for i,(k,q) in enumerate(hp.items()): put('hair%d'%i,q,HQ[k],'hair',keep=SHELL[k],rigid='head'); log('shell',k,len(mods['hair%d'%i]['T']))
+def brow(q): # fuller, and level instead of drawn down in the middle
+    x=abs(q['P'][:,0]); y=q['P'][:,1]; t=np.clip((x-.012)/.045,0,1); c=np.polyval(np.polyfit(t,y,2),t); q['P'][:,1]=c+(y-c)*1.45+.0032*(1-t)-.0012*t; q['P'][:,2]+=.0006; return q
+for i,b in enumerate(('001','008','010')): put('brow%d'%i,brow(proxy('eyebrows_eyebrow'+b)),quad(.5+.125*(i%2),.5+.125*(i//2),.125),'hair',rigid='head')
 # more cuts: tousled, curly, down to the collar, tied back. 'tail' is what still shows under a cap or a helmet
 for i,(k,x,y) in enumerate((('short02',.5,0),('afro01',.75,0),('short03',.5,.25),('ponytail01',.75,.25))):
-    q=proxy('hair_'+k); uf=quad(x,y,.25); put('hair%d'%(i+2),q,uf,'hair',rigid='head'); log('hair',k,mods['hair%d'%(i+2)]['T'].shape,q['P'].min(0).round(3),q['P'].max(0).round(3))
+    q=sleek(proxy('hair_'+k),(.62,.72,.68,.66)[i]); uf=quad(x,y,.25); put('hair%d'%(i+2),q,uf,'hair',rigid='head'); log('hair',k,mods['hair%d'%(i+2)]['T'].shape,q['P'].min(0).round(3),q['P'].max(0).round(3))
     if i>1: put('tail%d'%(i-2),q,uf,'hair',keep=lambda c,u:c[1]<EY+.012 and c[2]<HC[2]+.012,rigid='head')
     if k=='short03': del mods['hair4'] # its fringe hangs over one eye: the collar-length cut is the full one with this at the back
 put('lashes',proxy('eyelashes_eyelashes01'),quad(.5,.75,.25),'pupil',rigid='head')
 put('eyes',proxy('eyes_low-poly'),lambda u:np.array([(768+u[0]*370)/AW,1-(1002+(1-u[1])*370)/AH]),'eyew',rigid='head')
+mouthF=[i for i in bodyF if cen[i][1]>NK[1] and samp(inm,cuv[i])>=.5]; log("mouth faces",len(mouthF),cen[mouthF].min(0) if mouthF else 0,cen[mouthF].max(0) if mouthF else 0); o=patch('mouth',mouthF,lambda u:np.array(u)); [setattr(v.co,'x',math.copysign(min(abs(v.co.x),.021+max(0,abs(v.co.x)-.021)*.25),v.co.x)) for v in o.data.vertices]; finish('mouth',o,part='gum') # inside the mouth, seen when it opens
+put('teeth',proxy('teeth_teeth_base'),lambda u:np.array(u),'teeth',tris=900)
+m=mods['teeth']; pa=list(range(len(m['P']))) # the upper row stays still and the lower row moves with the jaw in one piece
+def root(i):
+    while pa[i]!=i: pa[i]=pa[pa[i]]; i=pa[i]
+    return i
+kp={}
+for i,q in enumerate(m['P']): j=kp.setdefault(tuple(np.round(q,5)),i); pa[root(i)]=root(j)
+for t in m['T']: pa[root(t[1])]=root(t[0]); pa[root(t[2])]=root(t[0])
+rt=np.array([root(i) for i in range(len(pa))]); rows=sorted([(m['P'][rt==c][:,1].mean(),(rt==c).sum(),c) for c in set(rt)]); ymid=(rows[0][0]+rows[-1][0])/2; log('teeth rows',len(rows),[(round(float(a),4),int(b)) for a,b,_ in rows][:6],ymid)
+for c in set(rt):
+    k=rt==c; low=m['P'][k][:,1].mean()<ymid
+    for e in range(NT-NE,NT): D1=m['D'][e]; D1[k]=D1[k].mean(0) if low else 0
+m=mods['teeth']; m['T']=[t for t in m['T'] if m['P'][list(t)][:,1].mean()>=ymid] # only the upper row: with both, an open mouth looks like a gum shield
+m['T']=np.array(m['T']); m['P'][:,1]-=.0085; m['P'][:,2]-=.001
 m=mods['eyes'] # round normals
 for s in(1,-1):
     k=m['P'][:,0]*s>0; c=(m['P'][k].min(0)+m['P'][k].max(0))/2; d=m['P'][k]-c; m['N'][k]=d/np.linalg.norm(d,axis=1)[:,None]
@@ -558,8 +593,8 @@ beardTop=np.interp(ang.ravel(),[0,14,30,48,62,80],[LC[1]+.022,LC[1]+.019,LC[1]+.
 n1=blur(rs.rand(*x.shape),9); n1=(n1-n1.mean())/n1.std()
 beard=ss(-.001,.011,beardTop-y+.0015*n1)*ss(chin-.050,chin-.018,y)*ss(98,76,ang)*(1-np.clip(lip*1.3,0,1))*cov
 beard*=1-.45*np.exp(-((y-(LC[1]-.017))/.004)**2)*(x>.009)*(x<.022)
-a_=np.degrees(np.arctan2(x,zf-HC[2])); hl=EY+np.interp(a_.ravel(),[0,25,42,55,68,80,92,105,125,180],[.066,.067,.064,.050,.034,-.004,.012,.000,-.030,-.062]).reshape(x.shape)
-scalp=ss(-.006,.010,y-hl+.0015*n1)*cov
+a_=np.degrees(np.arctan2(x,zf-HC[2])); hl=EY+np.interp(a_.ravel(),[0,25,42,55,68,80,92,105,125,180],[.057,.059,.057,.044,.029,-.008,.008,-.004,-.034,-.066]).reshape(x.shape)
+scalp=ss(-.009,.014,y-hl+.0015*n1)*cov
 def strokes(dens,n,ln,seed):
     r=np.random.RandomState(seed); im=Image.new('L',(768*2,AH*2)); d=ImageDraw.Draw(im); Y,X=np.nonzero(dens>.02); i=r.randint(0,len(X),n); i=i[r.rand(n)<dens[Y[i],X[i]]]
     for a,b in zip(X[i],Y[i]):
@@ -614,7 +649,7 @@ def normals(m,P):
     T=m['T']; fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); N=np.zeros_like(P); key={}; ids=np.array([key.setdefault(tuple(np.round(p,5)),len(key)) for p in m['P']]); W=np.zeros((len(key),3))
     for k in range(3): np.add.at(W,ids[T[:,k]],fn)
     N=W[ids]; return N/(np.linalg.norm(N,axis=1)[:,None]+1e-12)
-HEADY=('beard','tail','head','neck','eyes','hair','brow','lash','cap','hat','helmet','lo_head','lo_neck')
+HEADY=('mouth','teeth','beard','tail','head','neck','eyes','hair','brow','lash','cap','hat','helmet','lo_head','lo_neck')
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from keep_joints import keep
 for b in range(NBU):
     for n,d in keep({n:(m['D'][b],m['W']) for n,m in mods.items()}).items(): mods[n]['D']=np.array(mods[n]['D']); mods[n]['D'][b]=d
@@ -623,8 +658,11 @@ for n,m in mods.items():
     W=m['W']; ix=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,ix,1); w[w<.03]=0; w/=w.sum(1)[:,None]; ix=np.where(w>0,ix,0); uv=m['uv'].copy(); uv[:,1]=1-uv[:,1]
     o=dict(P=b64(m['P'],'<f4'),N=b64(m['N'],'<f4'),T=b64(tangents(m),'<f4'),U=b64(uv,'<f4'),A=b64(np.c_[m['ao'],m['edge']],'<f4'),J=b64(ix,'<i4'),W=b64(w,'<f4'),I=b64(m['T'],'<i4'),Q=b64(m['part'],'<f4'),D=[b64(d,'<f4') for d in m['D'][:NBU]])
     if n.startswith(HEADY):
-        o['F']=[b64(d,'<f4') for d in m['D'][NBU:]]
-        if n in('head','lo_head'): bn=normals(m,m['P']); o['FN']=[b64(normals(m,m['P']+d)-bn,'<f4') for d in m['D'][NBU:]]
+        o['F']=[b64(d,'<f4') for d in m['D'][NBU:NT-NE]]
+        if n in('head','lo_head'): bn=normals(m,m['P']); o['FN']=[b64(normals(m,m['P']+d)-bn,'<f4') for d in m['D'][NBU:NT-NE]]
+    if n.startswith(('mouth','teeth','beard','head','brow','lash')): # the parts that move with an expression
+        o['E']=[b64(d,'<f4') for d in m['D'][NT-NE:]]
+        if n=='head': o['EN']=[b64(normals(m,m['P']+d)-normals(m,m['P']),'<f4') for d in m['D'][NT-NE:]]
     out[n]=o; tot+=len(m['T'])
 bl=[[b['name'],b['parent'],[x-y for x,y in zip(b['head'],bones[b['parent']]['head'] if b['parent']>=0 else (0,0,0))]] for b in bones]
 json.dump(dict(parts=out,bones=bl,faces=[f[0] for f in FACES],headC=HC.tolist(),headR=HR.tolist()),open(OUT+'player_export.json','w')); json.dump(dict(bones=bl,points=extra),open(OUT+'skeleton.json','w')); log('done',tot,'triangles')
