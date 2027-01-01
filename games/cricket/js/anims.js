@@ -8,8 +8,9 @@ const deg = Math.PI / 180;
 
 export class Clip {
   constructor(name, dur, base, keys, o = {}) {
-    this.name = name; this.dur = dur; this.base = base; this.loop = !!o.loop; this.tc = o.tc || 0; this.C = o.C || null; this.next = o.next || null; this.o = o;
+    this.name = name; this.dur = dur; this.base = base; this.loop = !!o.loop; this.tc = o.tc || 0; this.pre = o.pre || 0; this.C = o.C || null; this.next = o.next || null; this.o = o;
     const T = {}; for (const [t, k] of keys) for (const g in k) { if (!CH[g]) throw new Error(name + ': channel ' + g); (T[g] ||= []).push([t, CH[g][1] === 1 ? [k[g]] : k[g]]); }
+    for (const g of ['lf', 'rf']) { const a = T[g]; if (a) for (let i = a.length - 1; i > 0; i--) { const [t0, p] = a[i - 1], [t1, q] = a[i], d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d > .05 && p[1] < .02 && q[1] < .02) a.splice(i, 0, [(t0 + t1) / 2, [(p[0] + q[0]) / 2, Math.min(.11, .03 + d * .13), (p[2] + q[2]) / 2]]); } } // a foot is lifted to a new place, never dragged
     this.tracks = Object.entries(T).map(([g, a]) => { const [o0, n] = CH[g]; if (this.loop && a[a.length - 1][0] < dur) a.push([dur, a[0][1]]); const ts = Float32Array.from(a, x => x[0]), vs = new Float32Array(a.length * n); a.forEach((x, i) => { for (let j = 0; j < n; j++) vs[i * n + j] = x[1][j] ?? 0; }); return { o: o0, n, ts, vs, k: a.length }; });
   }
   sample(t, P) {
@@ -49,7 +50,20 @@ clip('lift', .42, STANCE, [[0, {}], [.18, { bat: [-.21, .92, -.14], bd: N([-.12,
 // ================================================================= batting strokes. key time TC is bat on ball
 const TC = .17, SW = .66; // sweet spot distance from the top of the handle
 const at = (C, bd, o = {}) => { bd = N(bd); return { bat: C.map((c, i) => c - SW * bd[i]), bd, ...o }; };
-function stroke(name, C, keys, o = {}) { const base = from(STANCE, { hd: [-.05, .22, .05] }); clip(name, o.dur || .95, base, [[0, { ...LIFT, lf: [.02, .03, .24], rf: [-.02, 0, -.24], lfr: [-1.2, .15], rfr: [-1.5, 0], le: [.35, -.2, .9], re: [.1, -.5, -1], kn: [.1, -.1] }], ...keys], { tc: TC, C, ...o }); }
+// A stroke is played from the ground up. The first PRE seconds are the step: the foot goes to the pitch of the ball and is down before the
+// bat starts. Then hips, chest, hands and bat follow in that order. Key times in the lists below count from the start of the downswing.
+export const PRE = .28;
+function stroke(name, C, keys, o = {}) {
+  const base = from(STANCE, { hd: [-.05, .22, .05] }), legs = ['lf', 'rf', 'lfr', 'rfr', 'kn'], K = []; const put = (t, k) => { const e = K.find(x => Math.abs(x[0] - t) < 1e-4); if (e) Object.assign(e[1], k); else K.push([t, { ...k }]); };
+  put(0, { ...LIFT, lf: [.02, 0, .22], rf: [-.02, 0, -.24], lfr: [-1.2, 0], rfr: [-1.5, 0], le: [.35, -.2, .9], re: [.1, -.5, -1], kn: [.1, -.1] }); const k0 = keys[0][1], first = keys[0][0]; const fl = k0.lf || [.02, 0, .22], fr = k0.rf || [-.02, 0, -.24];
+  const back = Math.hypot(fr[0] + .02, fr[2] + .24) > Math.hypot(fl[0] - .02, fl[2] - .22); // which foot leads
+  put(PRE, { bat: [LIFT.bat[0], LIFT.bat[1] + .07, LIFT.bat[2] - .04], bd: N([-.14, .52, -.84]), bf: LIFT.bf, sp: [-.16, .36, 0] });
+  keys.forEach(([t, k], i) => { for (const g in k) { let q = t + PRE; const v = k[g]; if (i === 0 && legs.includes(g)) { const lead = (g[0] === 'r') === back; q = lead || g === 'kn' ? PRE - .03 : PRE + .05; } else if (i === 0 && g === 'hip') q = PRE + first * .35; else if (g === 'hipR') q = i === 0 ? PRE + first * .5 : t === TC ? PRE + TC - .035 : q; else if (g === 'sp' && t === TC) q = PRE + TC - .012; put(q, { [g]: v }); } });
+  put(PRE * .55, { hip: [LIFT.hip[0] * .7 + (k0.hip ? k0.hip[0] * .3 : .03), .815, LIFT.hip[2] + (k0.hip ? (k0.hip[2] - LIFT.hip[2]) * .42 : 0)], hd: [-.08, .2, .03] });
+  // the finish is held for a moment, then the bat comes down and the back foot walks up to the front one
+  let D = (o.dur || .95) + PRE; if (!o.def && !o.dur) { const L = {}; for (const [, k] of K) Object.assign(L, k); const q = g => L[g] || base[g]; const f = q('lf'), b = q('rf'); D += .55; put(D - .35, { sp: [.10, .16, 0], hip: [q('hip')[0], .84, q('hip')[2] + .02] }); put(D, { bat: [f[0] - .22, .98, f[2] * .6 + .14], bd: N([-.25, .55, .55]), bf: [-.5, -.2, .8], hip: [(f[0] + b[0]) * .3 + .02, .885, f[2] * .75], sp: [.05, .06, 0], hipR: [q('hipR')[0] * .6, .04, 0], rf: [f[0] - .20, 0, f[2] - .22], rfr: [-.5, 0], lfr: [-.3, 0], kn: [.1, -.1] }); }
+  K.sort((x, y) => x[0] - y[0]); clip(name, D, base, K, { ...o, tc: PRE + TC, C, pre: PRE });
+}
 const FF = { lf: [-.20, 0, .78], lfr: [-.75, 0], rf: [.02, 0, -.26], rfr: [-1.35, .45] };           // front foot down the pitch
 const BF = { rf: [-.06, 0, -.52], rfr: [-1.6, 0], lf: [.0, 0, -.16], lfr: [-1.1, .35] };              // back and across
 stroke('coverDrive', [-.46, .34, .84], [
@@ -266,41 +280,49 @@ clip('trophyLift', 3.2, from(STAND, { le: [.9, -.1, 0], re: [-.9, -.1, 0], lc: .
 clip('jumpJoy', .9, STAND, [[0, { hip: [0, .78, 0], lh: [.34, 1.5, .3], rh: [-.34, 1.5, .3], lc: .1, rc: .1, hd: [0, -.2, 0], lf: [.14, 0, .06], rf: [-.14, 0, .03] }], [.3, { hip: [0, 1.12, 0], lh: [.32, 1.98, .2], rh: [-.32, 1.98, .2], lf: [.14, .22, -.05], rf: [-.14, .22, -.08], lfr: [0, .7], rfr: [0, .7] }], [.6, { hip: [0, .80, 0], lh: [.34, 1.55, .3], rh: [-.34, 1.55, .3], lf: [.14, 0, .06], rf: [-.14, 0, .03], lfr: [0, 0], rfr: [0, 0] }]], { loop: true });
 
 // ================================================================= locomotion: feet follow a real gait so they never skate
+// Running and walking. The foot on the ground travels back at exactly the running speed, so it stays where it landed.
+// CT holds which feet are down, for the foot lock in game.js. o: bat, ball, plane, look, lookYaw, lean (pitch from speeding up), bank (roll in a turn), c: the runner's own habits
+export const CT = [0, 0];
+const SWR = [[0, -1, 0, 0, .95], [.16, -1, -.16, .16, 1.35], [.36, -.55, 0, .40, 1.62], [.56, .12, .04, .31, 1.0], [.76, .80, .12, .17, .20], [.91, 1, .10, .05, -.10], [1, 1, 0, 0, -.06]]; // u, share of stance reach, extra z, height, toe pitch
+const SWW = [[0, -1, 0, 0, .72], [.18, -.86, 0, .055, .95], [.42, -.12, 0, .075, .42], [.68, .62, .03, .035, -.10], [.88, 1, .02, .035, -.30], [1, 1, 0, 0, -.30]];
+const track = (K, u, j) => { let i = 0; while (i < K.length - 2 && K[i + 1][0] < u) i++; const a = K[i], b = K[i + 1], p = K[i - 1] || a, q = K[i + 2] || b, h = b[0] - a[0], t = (u - a[0]) / h, m1 = i ? (b[j] - p[j]) / (b[0] - p[0]) * h : 0, m2 = i + 2 < K.length ? (q[j] - a[j]) / (q[0] - a[0]) * h : 0, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a[j] + (t3 - 2 * t2 + t) * m1 + (3 * t2 - 2 * t3) * b[j] + (t3 - t2) * m2; };
+export const stance = v => v < 2.2 ? lerp(.64, .58, clamp((v - .6) / 1.2, 0, 1)) : lerp(.38, .225, clamp((v - 2.2) / 5, 0, 1));
 export function gait(P, phase, speed, o = {}) {
-  P.set(REST); const run = clamp((speed - 1.6) / 1.6, 0, 1), fast = clamp((speed - 3) / 4, 0, 1);
-  const T = gaitPeriod(speed), st = lerp(.62, .34, run) - .06 * fast, a = Math.min(.62, speed * T * st / 2);
+  P.set(REST); const C = o.c || {}, run = clamp((speed - 1.7) / .9, 0, 1), fast = clamp((speed - 3) / 4, 0, 1); const T = gaitPeriod(speed), st = lerp(stance(Math.min(speed, 2.19)), stance(Math.max(speed, 2.2)), run), a = Math.min(.52, speed * T * st / 2), big = lerp(.55, 1.06, fast);
   const foot = (ph, i, s) => {
-    ph -= Math.floor(ph); const o0 = i ? 27 : 24, r = i ? 32 : 30; let z, y = 0, pit = 0;
-    if (ph < st) { const u = ph / st; z = lerp(a, -a, u); pit = u > .55 ? (u - .55) / .45 * lerp(.55, .8, run) : lerp(lerp(-.28, -.05, run), 0, u / .25 > 1 ? 1 : u / .25); }
-    else { const u = (ph - st) / (1 - st), e = ss(u); z = lerp(-a, a, e) + Math.sin(u * Math.PI) * .05 * run; y = Math.sin(Math.pow(u, .8) * Math.PI) * lerp(.10, .30, run) * (1 + .35 * fast * (1 - u)); pit = lerp(lerp(.55, .8, run), lerp(-.28, -.05, run), ss(u)) + Math.sin(Math.min(1, u * 1.6) * Math.PI) * lerp(.15, .75, run); }
-    P[o0] = s * lerp(.10, .07, run); P[o0 + 1] = y; P[o0 + 2] = z + lerp(.03, .02, run); P[r] = s * .08; P[r + 1] = pit;
+    ph -= Math.floor(ph); const o0 = i ? 27 : 24, r = i ? 32 : 30; let z, y = 0, pit; CT[i] = ph < st ? 1 : 0;
+    if (ph < st) { const u = ph / st; z = lerp(a, -a, u); pit = u > .5 ? ss((u - .5) / .5) * lerp(.72, .95, run) : lerp(lerp(-.30, -.06, run), 0, Math.min(1, u / .18)); }
+    else { const u = (ph - st) / (1 - st); const f = K => [track(K, u, 1) * a + track(K, u, 2) * big, Math.max(0, track(K, u, 3)), track(K, u, 4)]; const w = f(SWW), q = f(SWR); z = lerp(w[0], q[0], run); y = lerp(w[1], q[1] * big, run); pit = lerp(w[2], q[2], run); }
+    P[o0] = s * lerp(.10, .055, run); P[o0 + 1] = y; P[o0 + 2] = z + lerp(.02, .05 * fast, run); P[r] = s * (.08 + (C.toe || 0)); P[r + 1] = pit;
   };
   foot(phase, 0, 1); foot(phase + .5, 1, -1);
-  const w = phase * Math.PI * 2; const s1 = Math.sin(w + (st) * Math.PI * .0 + 1.2), bob = Math.cos(2 * w - lerp(.6, 2.2, run));
-  P[1] = lerp(.893, .855 - .02 * fast, run) + bob * lerp(.012, .032, run); P[0] = Math.cos(w) * lerp(.018, .01, run); P[2] = 0;
-  P[3] = -Math.cos(w) * lerp(.10, .20, run) * -1 * -1; P[4] = lerp(.02, .14 + .05 * fast, run); P[6] = Math.cos(w) * lerp(.16, .42, run); P[7] = lerp(.02, .12, run); P[9] = 0; P[10] = lerp(.05, .04, run) + (o.look || 0); P[9] = o.lookYaw || 0;
-  // arms: opposite to the legs, relative to the chest
-  const la = .25, lb = .26; for (const [i, s, c] of [[12, 1, -Math.cos(w)], [15, -1, Math.cos(w)]]) { const th = lerp(.02, -.05, run) + c * lerp(.38, .85 + .1 * fast, run), el = lerp(.35, 1.55, run) + c * .15 * run; P[i] = s * (.17 + lerp(.05, -.02 - .04 * Math.max(0, c), run)); P[i + 1] = -Math.cos(th) * la - Math.cos(th + el) * lb; P[i + 2] = Math.sin(th) * la + Math.sin(th + el) * lb; }
+  const w = phase * Math.PI * 2, mid = 2 * (w - Math.PI * st), sw = Math.cos(w - Math.PI * st * .35); // sw: +1 when the left foot reaches forward
+  P[1] = lerp(.896, .868 - .03 * fast, run) + Math.cos(mid) * lerp(.016, -.034, run); P[0] = Math.cos(w - Math.PI * st) * lerp(.022, .010, run); P[2] = 0;
+  P[3] = -sw * lerp(.09, .17, run); P[4] = lerp(.02, .10 + .07 * fast, run) + (o.lean || 0) * .6 + (C.lean || 0); P[5] = Math.cos(w - Math.PI * st) * lerp(.04, .055, run) + (o.bank || 0);
+  P[6] = sw * lerp(.17, .40, run) * (C.arm || 1); P[7] = lerp(.02, .09, run) + (o.lean || 0) * .5; P[8] = -P[5] * .8; P[9] = o.lookYaw || 0; P[10] = lerp(.05, .03, run) + (o.look || 0); P[11] = (o.bank || 0) * .4;
+  // arms swing from the shoulder against the legs: elbow tighter in front, more open behind
+  const la = .25, lb = .26, am = C.arm || 1; for (const [i, s, c] of [[12, 1, -sw], [15, -1, sw]]) { const th = lerp(.02, -.12, run) + c * lerp(.36, .78 + .16 * fast, run) * am, el = lerp(.30 + .12 * c, 1.62 + .30 * c, run); P[i] = s * (.17 + lerp(.04, -.01 - .07 * Math.max(0, c), run)); P[i + 1] = -Math.cos(th) * la - Math.cos(th + el) * lb; P[i + 2] = Math.sin(th) * la + Math.sin(th + el) * lb; }
   P[18] = .35; P[19] = -.2; P[20] = -1; P[21] = -.35; P[22] = -.2; P[23] = -1; P[47] = P[48] = 1; P[45] = P[46] = lerp(.35, .7, run);
   if (o.bat) { // carried in the right hand (rig mirrors for left-handers)
-    const c = Math.cos(w); P[44] = 1; const y = lerp(.86, .98, run), z = .12 + c * lerp(.10, .26, run); P[34] = -.30; P[35] = y; P[36] = z; P[37] = -.12; P[38] = lerp(-.88, -.50, run); P[39] = lerp(.32, .80, run); P[40] = 1; P[41] = 0; P[42] = 0; P[46] = 1; P[21] = -.6; P[22] = -.3; P[23] = -1;
+    P[44] = 1; const y = lerp(.86, .98, run), z = .12 + sw * lerp(.08, .22, run); P[34] = -.30 + .05 * Math.max(0, sw); P[35] = y + .05 * sw * run; P[36] = z; P[37] = -.12 + .18 * Math.max(0, sw) * run; P[38] = lerp(-.88, -.50, run) + .2 * sw * run; P[39] = lerp(.32, .80, run); P[40] = 1; P[41] = 0; P[42] = 0; P[46] = 1; P[21] = -.6; P[22] = -.3; P[23] = -1;
   }
   if (o.plane) { const s = Math.sin(w * .5) * .15; P[47] = P[48] = 0; P[12] = .74; P[13] = 1.40 + s; P[14] = 0; P[15] = -.74; P[16] = 1.40 - s; P[17] = 0; P[18] = 0; P[19] = -.6; P[20] = -.6; P[21] = 0; P[22] = -.6; P[23] = -.6; P[45] = P[46] = .05; P[10] = -.15; P[8] = -s; }
   if (o.ball) { P[46] = .8; }
   return P;
 }
-export const gaitPeriod = v => v < 1.7 ? lerp(1.30, 1.02, clamp(v / 1.6, 0, 1)) : lerp(.80, .60, clamp((v - 2) / 5.5, 0, 1));
+// time for a full left-right cycle: long slow strides at a walk, short quick ones at a sprint
+export const gaitPeriod = v => v < 1.9 ? lerp(1.34, 1.00, clamp(v / 1.8, 0, 1)) : lerp(.76, .56, clamp((v - 2) / 5.5, 0, 1));
 
 // ================================================================= animator: crossfades in pose space
 export class Animator {
-  constructor() { this.P = REST.slice(); this.F = REST.slice(); this.A = REST.slice(); this.clip = CLIPS.stand; this.t = Math.random() * 3; this.rate = 1; this.bl = 1; this.blT = .2; this.mode = 'clip'; this.phase = Math.random(); this.speed = 0; this.go = {}; this.off = null; this.done = false; this.queue = null; this.over = null; }
+  constructor() { this.P = REST.slice(); this.F = REST.slice(); this.A = REST.slice(); this.clip = CLIPS.stand; this.t = Math.random() * 3; this.rate = 1; this.bl = 1; this.blT = .2; this.mode = 'clip'; this.phase = Math.random(); this.speed = 0; this.go = {}; this.off = null; this.done = false; this.queue = null; this.over = null; this.ct = [1, 1]; }
   play(name, { blend = .18, rate = 1, t = 0, next = null, off = null } = {}) { const c = CLIPS[name]; if (!c) throw new Error('no clip ' + name); this.F.set(this.P); this.bl = 0; this.blT = blend || 1e-4; this.clip = c; this.t = t; this.rate = rate; this.mode = 'clip'; this.done = false; this.queue = next; this.off = off; return this; }
-  move(speed, o = {}) { if (this.mode !== 'gait') { this.F.set(this.P); this.bl = 0; this.blT = .2; this.mode = 'gait'; } this.speed = speed; this.go = o; }
+  move(speed, o = {}) { if (this.mode !== 'gait') { this.F.set(this.P); this.bl = 0; this.blT = .2; this.mode = 'gait'; let b = 1e9; const P = this.P, A = this.A; for (let i = 0; i < 16; i++) { gait(A, i / 16, speed, o); let e = 0; for (const j of [24, 27]) e += Math.hypot(A[j] - P[j] + P[0], A[j + 2] - P[j + 2] + P[2]) + 1.6 * Math.abs(A[j + 1] - P[j + 1]); if (e < b) { b = e; this.phase = i / 16; } } /* set off on whichever foot is ready */ } this.speed = speed; this.go = o; }
   isPlaying(n) { return this.mode === 'clip' && this.clip.name === n; }
   // shift the origin of the current pose (used when a clip has carried the hips forward)
   rebase(dx, dz) { for (const a of [this.P, this.F]) { for (const i of [0, 24, 27, 34]) { a[i] -= dx; a[i + 2] -= dz; } if (a[47] < .5) { a[12] -= dx; a[14] -= dz; } if (a[48] < .5) { a[15] -= dx; a[17] -= dz; } } }
   update(dt) {
-    if (this.mode === 'gait') { this.phase += dt / gaitPeriod(this.speed); gait(this.A, this.phase, this.speed, this.go); }
+    if (this.mode === 'gait') { this.phase += dt / gaitPeriod(this.speed) / (this.go.c?.cad || 1); gait(this.A, this.phase, this.speed, this.go); this.ct[0] = CT[0]; this.ct[1] = CT[1]; }
     else {
       this.t += dt * this.rate; const c = this.clip; c.sample(this.t, this.A); if (this.off) this.contact(c);
       if (!c.loop && this.t >= c.dur && !this.done) { this.done = true; if (this.queue) { const q = this.queue; this.queue = null; this.play(q, { blend: .3 }); return this.update(0); } }
