@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+player_export.json
+body.backup.json
+*.blend1
