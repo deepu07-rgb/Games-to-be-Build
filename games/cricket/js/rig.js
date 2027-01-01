@@ -238,6 +238,7 @@ export function makeBat(c1 = '#c0392b', c2 = '#f4d03f') {
 }
 
 // ---------------------------------------------------------------- skeleton instance
+const _s = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3(), soft = (d, L, s) => d > L - s ? L - s * Math.exp(-(d - L + s) / s) : d; // a limb comes to full stretch gently: without this the last centimetre snaps the knee or elbow straight
 export class Rig {
   static G = [1.2, .9, .2, 4, .5, .16]; // batting grip: how far a hand turns round the handle and slants along it to keep the wrist straight, elbow step in radians, how much a bent wrist and a moved elbow each count, and how far the shoulder goes with a hand at full stretch
   constructor(model, geo, mat) {
@@ -292,9 +293,9 @@ export class Rig {
       _b.copy(l.clav).applyQuaternion(chest).add(X[ci]); _c.subVectors(_a, _b); const dist = _c.length(); _c.normalize(); _n.copy(l.clav).applyQuaternion(chest).normalize();
       const reach = Math.min(1, dist / (l.la + l.lb)); const k = .16 + .16 * Math.max(0, _c.y) * reach + Rig.G[5] * Math.max(0, Math.min(1, (dist / (l.la + l.lb) - .84) / .26));
       q3.setFromUnitVectors(_n, _y.copy(_n).lerp(_c, k * reach).normalize()); R[ci].copy(chest).premultiply(q3);
-      const ui = this._child('uarm_' + s, 'clav_' + s), S = X[ui]; _c.subVectors(_a, S); let d = _c.length(); const mx = (l.la + l.lb) * .998; if (d > mx) d = mx; if (d < .12) d = .12; _c.normalize();
-      const ca = (l.la * l.la + d * d - l.lb * l.lb) / (2 * l.la * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); _n.copy(_e).addScaledVector(_c, -_e.dot(_c)); if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_c, _c.y); _n.normalize();
-      if (w > 0 && pass) this._elbow(l, _c, _n, ca, sa, d, w, left);
+      const ui = this._child('uarm_' + s, 'clav_' + s), S = X[ui]; _c.subVectors(_a, S); let d = soft(_c.length(), (l.la + l.lb) * .999, w > .5 ? .008 : .03); if (d < .12) d = .12; _c.normalize();
+      const ca = (l.la * l.la + d * d - l.lb * l.lb) / (2 * l.la * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); _n.copy(_e).addScaledVector(_c, -_e.dot(_c)); if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_c, _c.y); const sure = Math.min(1, _n.length() / (_e.length() || 1)); _n.normalize();
+      if (w > 0 && pass) this._elbow(l, _c, _n, ca, sa, d, w, left); if (pass) this._swing(left ? 0 : 1, _c, _n, sure);
       const dirU = _d.copy(_c).multiplyScalar(ca).addScaledVector(_n, sa); const dirF = _b.copy(_c).multiplyScalar(d).addScaledVector(dirU, -l.la).normalize();
       _p.crossVectors(_c, _n).negate(); // bend normal
       R[ui].copy(basisQ(q3, dirU, _y.crossVectors(_p, dirU).clone())).multiply(l.qU);
@@ -311,12 +312,20 @@ export class Rig {
     }
   }
   _child(name, par, q) { const i = this.m.bi[name], p = this.m.bi[par]; this.X[i].copy(this.m.off[i]).applyQuaternion(this.R[p]).add(this.X[p]); if (q) this.R[i].copy(q); return i; }
-  solve(P) {
-    const { bi, L } = this.m, R = this.R, X = this.X, q0 = Rig.q0, q1 = Rig.q1, q2 = Rig.q2, q3 = Rig.q3;
-    // pelvis and spine
-    X[bi.pelvis].set(P[0], P[1], P[2]); R[bi.pelvis].setFromEuler(eul.set(P[4], P[3], P[5], 'YXZ'));
-    q0.setFromEuler(eul.set(P[7] / 3, P[6] / 3, P[8] / 3, 'YXZ'));
-    let prev = 'pelvis'; for (const n of ['spine1', 'spine2', 'spine3']) { const i = this._child(n, prev); R[i].copy(R[bi[prev]]).multiply(q0); prev = n; }
+  // An elbow or knee can sit anywhere on a circle round the line from its root to the hand or foot. As that line swings past the side the
+  // elbow points to, the best place on the circle can jump to the far side: a real arm turns there, it does not jump. c: the line, n: the wish
+  _swing(j, c, n, sure) {
+    const k = this.pole ||= {}, o = k[j], dt = this.dt; if (!o) { k[j] = n.clone(); return; } if (!(dt > 0)) { o.copy(n); return; }
+    o.addScaledVector(c, -o.dot(c)); if (o.lengthSq() < 1e-4) { o.copy(n); return; } o.normalize(); const a = Math.atan2(_s.crossVectors(o, n).dot(c), o.dot(n)), most = dt * (4 + 12 * sure), st = Math.max(-most, Math.min(most, a * (1 - Math.exp(-dt * (6 + 40 * sure))))); o.applyAxisAngle(c, st).normalize(); n.copy(o);
+  }
+  flip() { this.mirror = this.was = !this.mirror; const k = this.pole; if (k) { [k[0], k[1]] = [k[1], k[0]]; [k[2], k[3]] = [k[3], k[2]]; for (const v of Object.values(k)) if (v) v.x *= -1; } } // drawn the other way round, limbs staying where they are
+  _trunk(P) { const { bi } = this.m, R = this.R, q0 = Rig.q0; this.X[bi.pelvis].set(P[0], P[1], P[2]); R[bi.pelvis].setFromEuler(eul.set(P[4], P[3], P[5], 'YXZ')); q0.setFromEuler(eul.set(P[7] / 3, P[6] / 3, P[8] / 3, 'YXZ')); let prev = 'pelvis'; for (const n of ['spine1', 'spine2', 'spine3']) { const i = this._child(n, prev); R[i].copy(R[bi[prev]]).multiply(q0); prev = n; } }
+  // rewrites where a hand is (i: 12 left, 15 right) from the room to the chest or back, without moving it
+  space(P, i, to) { this._trunk(P); const left = i === 12, hs = left ? 47 : 48, w = P[hs], ci = this._child(left ? 'clav_l' : 'clav_r', 'spine3'), R = this.R[this.m.bi.spine3], X = this.X[ci];
+    for (const [o, at] of [[i, 1], [i + 6, 0]]) { _a.set(P[o], P[o + 1], P[o + 2]); _b.copy(_a).applyQuaternion(R); if (at) _b.add(X); _a.lerp(_b, w); if (to > .5) { if (at) _a.sub(X); _a.applyQuaternion(Rig.q3.copy(R).invert()); } P[o] = _a.x; P[o + 1] = _a.y; P[o + 2] = _a.z; } P[hs] = to > .5 ? 1 : 0; }
+  solve(P, dt = 0) {
+    const { bi, L } = this.m, R = this.R, X = this.X, q0 = Rig.q0, q1 = Rig.q1, q2 = Rig.q2, q3 = Rig.q3; this.dt = this.mirror === this.was ? dt : 0; this.was = this.mirror;
+    this._trunk(P);
     q1.setFromEuler(eul.set(P[10], P[9], P[11], 'YXZ')); // head is absolute in character space
     q2.copy(R[bi.spine3]).invert().multiply(q1); eul.setFromQuaternion(q2, 'YXZ'); const lm = (v, a) => a * Math.tanh(v / a); eul.set(lm(eul.x, .62), lm(eul.y, 1.15), lm(eul.z, .16), 'YXZ'); q1.setFromEuler(eul); q1.premultiply(R[bi.spine3]); eul.setFromQuaternion(q1, 'YXZ'); eul.z *= .35; q1.setFromEuler(eul);
     let i = this._child('neck', 'spine3'); R[i].copy(R[bi.spine3]).slerp(q1, .45); i = this._child('head', 'neck'); R[i].copy(q1);
@@ -325,13 +334,13 @@ export class Rig {
     _x.crossVectors(_d, _n); if (_x.lengthSq() < 1e-6) _x.set(1, 0, 0); _x.normalize(); _z.crossVectors(_x, _d).normalize(); // x = -y×z with y=-d
     _y.copy(_d).negate(); _x.crossVectors(_y, _z); this.batQ.setFromRotationMatrix(mA.makeBasis(_x, _y, _z)); this.batP.set(P[34], P[35], P[36]);
     // arms. If a hand cannot quite reach the handle the bat gives way to it, and the arms are done once more.
-    this.miss.set(0, 0, 0); this._arms(P, gl, gr); for (let k = 0; k < 3 && this.miss.lengthSq() > 2e-5; k++) { this.batP.add(this.miss); this.miss.set(0, 0, 0); this._arms(P, gl, gr); }
+    this.miss.set(0, 0, 0); const pl = this.pole?.[0], pr = this.pole?.[1]; if (pl && pr) { _u.copy(pl); _w.copy(pr); } this._arms(P, gl, gr); for (let k = 0; k < 3 && this.miss.lengthSq() > 2e-5; k++) { if (pl && pr) { pl.copy(_u); pr.copy(_w); } this.batP.add(this.miss); this.miss.set(0, 0, 0); this._arms(P, gl, gr); }
     // legs
     for (const s of ['l', 'r']) {
       const l = L[s], left = s === 'l', o = left ? 24 : 27, ro = left ? 30 : 32, yaw = P[ro], pit = P[ro + 1];
       q1.setFromEuler(eul.set(pit, yaw, 0, 'YXZ')); _a.copy(l.ankle).sub(l.ball).applyQuaternion(q1); _a.x += P[o]; _a.y += P[o + 1]; _a.z += P[o + 2];
-      const ti = this._child('thigh_' + s, 'pelvis'), S = X[ti]; _c.subVectors(_a, S); let d = _c.length(); const mx = (l.lt + l.lc) * .9985; if (d > mx) { d = mx; } if (d < .2) d = .2; _c.normalize();
-      const kx = P[left ? 49 : 50]; const ky = yaw * .7 + P[3] * .3 + kx; _n.set(Math.sin(ky), 0, Math.cos(ky)); if (Math.abs(_c.y) < .7) _n.y += .6; _n.addScaledVector(_c, -_n.dot(_c)).normalize();
+      const ti = this._child('thigh_' + s, 'pelvis'), S = X[ti]; _c.subVectors(_a, S); let d = soft(_c.length(), (l.lt + l.lc) * .9992, .016); if (d < .2) d = .2; _c.normalize();
+      const kx = P[left ? 49 : 50]; const ky = yaw * .7 + P[3] * .3 + kx; _n.set(Math.sin(ky), 0, Math.cos(ky)); const lie = Math.max(0, Math.min(1, (.85 - Math.abs(_c.y)) / .3)); _n.y += .6 * lie * lie * (3 - 2 * lie); _n.addScaledVector(_c, -_n.dot(_c)); { const sure = Math.min(1, _n.length()); _n.normalize(); this._swing(left ? 2 : 3, _c, _n, sure); }
       const ca = (l.lt * l.lt + d * d - l.lc * l.lc) / (2 * l.lt * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); const dirT = _d.copy(_c).multiplyScalar(ca).addScaledVector(_n, sa), dirC = _b.copy(_c).multiplyScalar(d).addScaledVector(dirT, -l.lt).normalize();
       _p.crossVectors(_c, _n);
       R[ti].copy(basisQ(q3, dirT, _y.crossVectors(_p, dirT).clone())).multiply(l.qT); const ci = this._child('calf_' + s, 'thigh_' + s); R[ci].copy(basisQ(q3, dirC, _y.crossVectors(_p, dirC).clone())).multiply(l.qC);

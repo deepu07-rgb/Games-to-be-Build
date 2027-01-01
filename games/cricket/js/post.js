@@ -22,16 +22,18 @@ o=1.-o/10.*2.1;gl_FragColor=vec4(vec3(clamp(o,0.,1.)),1.);}`, { tD: V(null), nr:
 void main(){float c=coc(lin(u));vec3 s=texture2D(m,u).rgb;float w=1.;if(c>.4)for(int i=0;i<20;i++){float f=sqrt((float(i)+.5)/20.),g=float(i)*2.39996;vec2 q=u+vec2(cos(g),sin(g))*f*c*px;float k=smoothstep(0.,.5,coc(lin(q))/max(c,.01));vec3 t=min(texture2D(m,q).rgb,vec3(6.));s+=t*k;w+=k;}gl_FragColor=vec4(s/w,c);}`, { tD: V(null), nr: V(.1), fr: V(900), m: V(null), px: V(new THREE.Vector2()), foc: V(20), bl: V(0) });
     this.mF = mat(`varying vec2 u;uniform sampler2D m,ao,gl,bk;uniform vec2 px;uniform float ex,kg,ka,kb,t,vg;uniform vec3 wb;
 vec3 aces(vec3 x){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(b*x,0.,1.);}
-void main(){vec3 c=texture2D(m,u).rgb;vec3 e=(texture2D(m,u+vec2(px.x,0.)).rgb+texture2D(m,u-vec2(px.x,0.)).rgb+texture2D(m,u+vec2(0.,px.y)).rgb+texture2D(m,u-vec2(0.,px.y)).rgb)*.25;vec3 sh=c+(c-e)*.28;c=clamp(sh,min(c,e)*.8,max(c,e)*1.2+.01);
+void main(){vec3 c=texture2D(m,u).rgb;
 if(kb>0.){vec4 b=texture2D(bk,u);c=mix(c,b.rgb,smoothstep(.4,1.4,b.a));}
 if(ka>0.){float o=mix(1.,texture2D(ao,u).r,ka);c*=mix(vec3(o),vec3(1.),.12*vec3(1.,.6,.4)*(1.-o)+0.);}
 c+=texture2D(gl,u).rgb*kg;c*=wb*ex;vec2 q=u-.5;c*=1.-dot(q,q)*vg;c=aces(c*1.02);
-float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.03),0.);c=mix(c,c*c*(3.-2.*c),.06);
+float l=dot(c,vec3(.2126,.7152,.0722));c=clamp(mix(vec3(l),c,1.16),0.,1.);c=mix(c,c*c*(3.-2.*c),.24);
 c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));float n=fract(52.9829189*fract(dot(gl_FragCoord.xy+t*61.,vec2(.06711056,.00583715))))-.5;gl_FragColor=vec4(c+n*.012,1.);}`, { m: V(null), ao: V(null), gl: V(null), bk: V(null), px: V(new THREE.Vector2()), ex: V(1), kg: V(.10), ka: V(1), kb: V(0), t: V(0), vg: V(.55), wb: V(this.warm) });
     // smooths edges left jagged by the lens blur
     this.mAA = mat(`varying vec2 u;uniform sampler2D m;uniform vec2 px;float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
 void main(){vec3 c=texture2D(m,u).rgb;float M=L(c),a=L(texture2D(m,u+px*vec2(-1,-1)).rgb),b=L(texture2D(m,u+px*vec2(1,-1)).rgb),d=L(texture2D(m,u+px*vec2(-1,1)).rgb),e=L(texture2D(m,u+px*vec2(1,1)).rgb);float lo=min(M,min(min(a,b),min(d,e))),hi=max(M,max(max(a,b),max(d,e)));
-if(hi-lo<max(.045,hi*.11)){gl_FragColor=vec4(c,1.);return;}vec2 g=vec2(-((a+b)-(d+e)),(a+d)-(b+e));float k=max((a+b+d+e)*.03125,.0078);g=clamp(g/(min(abs(g.x),abs(g.y))+k),-8.,8.)*px;
+// crispness: lift each pixel away from its neighbours, less where contrast is already high, and never past them
+vec3 n=texture2D(m,u+vec2(0.,px.y)).rgb,s=texture2D(m,u-vec2(0.,px.y)).rgb,w=texture2D(m,u-vec2(px.x,0.)).rgb,o=texture2D(m,u+vec2(px.x,0.)).rgb;vec3 mn=min(c,min(min(n,s),min(w,o))),mx=max(c,max(max(n,s),max(w,o)));vec3 am=sqrt(clamp(min(mn,1.-mx)/max(mx,1e-3),0.,1.))*-.17;vec3 k2=clamp((c+(n+s+w+o)*am)/(1.+4.*am),mn*.92,mx*1.06+.004);
+if(hi-lo<max(.10,hi*.22)){gl_FragColor=vec4(k2,1.);return;}vec2 g=vec2(-((a+b)-(d+e)),(a+d)-(b+e));float k=max((a+b+d+e)*.03125,.0078);g=clamp(g/(min(abs(g.x),abs(g.y))+k),-8.,8.)*px;
 vec3 A=.5*(texture2D(m,u+g*(1./3.-.5)).rgb+texture2D(m,u+g*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(m,u-g*.5).rgb+texture2D(m,u+g*.5).rgb);float l=L(B);gl_FragColor=vec4(l<lo||l>hi?A:B,1.);}`, { m: V(null), px: V(new THREE.Vector2()) });
   }
   free() { for (const k of ['A', 'F', 'ao', 'ab', 'bk', ...'01234'.split('').map(i => 'b' + i)]) { this[k]?.dispose(); this[k] = null; } }

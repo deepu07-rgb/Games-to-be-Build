@@ -6,7 +6,7 @@ const LEVELS = ['Easy', 'Medium', 'Hard', 'Legend'];
 const TIMES = [['day', 'Day'], ['dusk', 'Evening'], ['night', 'Night']];
 
 export class App {
-  constructor(g, snd, root) { this.g = g; this.snd = snd; this.root = root; const d = store.load(); this.set = { ...DEFAULTS, ...(d.set || {}) }; this.teams = d.teams || D.buildTeams(); if (d.teams) D.freshLooks(this.teams); for (const t of this.teams) for (const p of t.players) if (p.bowl === 'LB') p.throwArm = 'R'; // saves made before this was fixed had leg-spinners bowling left-handed
+  constructor(g, snd, root) { this.g = g; this.snd = snd; this.root = root; const d = store.load(); if (d.set && d.set.look !== 2) { d.set.view = 'std'; d.set.look = 2; } this.set = { ...DEFAULTS, ...(d.set || {}) }; this.teams = d.teams || D.buildTeams(); if (d.teams) D.freshLooks(this.teams); for (const t of this.teams) for (const p of t.players) if (p.bowl === 'LB') p.throwArm = 'R'; // saves made before this was fixed had leg-spinners bowling left-handed
     this.user = d.fav || 'IND'; this.tour = d.tour || null; this.applySet(); g.ev = e => { if (e.t === 'firework') snd.firework(); }; }
   team(id) { return this.teams.find(t => t.id === id); }
   saveTeams() { store.set('teams', this.teams); } saveSet() { store.set('set', this.set); this.applySet(); }

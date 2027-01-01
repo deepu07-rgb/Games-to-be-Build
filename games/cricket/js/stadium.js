@@ -37,7 +37,7 @@ gl_FragColor=vec4(k,1.);
 #include <colorspace_fragment>
 }` });
     if (L.sky) { Stadium.live.add(L.sky); Stadium.big(this.base, L.sky, t => { t.wrapT = THREE.ClampToEdgeWrapping; U.m.value = t; U.has.value = 1; this.onSky?.(); }); }
-    const m = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 18), this.skyMat); m.frustumCulled = false; m.renderOrder = -10; G.add(m); this.skyMesh = m; this.scene.fog = new THREE.Fog(L.fog, 90, 900);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 18), this.skyMat); m.frustumCulled = false; m.renderOrder = -10; G.add(m); this.skyMesh = m; this.scene.fog = new THREE.Fog(L.fog, 50, L.night ? 1100 : 640);
   }
   ground(G, kind) {
     const R = this.R, T = this.tex; const m = new THREE.MeshStandardMaterial({ map: T.grass, normalMap: T.grass_n, roughness: .95 }); m.normalScale.set(.7, .7); m.envMapIntensity = .5;
@@ -87,13 +87,13 @@ c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.18); diffuseColor.rgb=c*.66; diffuseColo
     const kind = this.kind = this.v.tiers > 1 ? 'bowl' : 'oval', k = this.R / 70, PR = { bowl: [[[79.4, -3], [79.4, 2.5]], [[79.5, 2.4], [94.6, 9.7]], [[94.6, 9.7], [94.6, 10.3], [92.7, 10.3], [92.7, 13], [90.9, 13], [90.9, 15.4]], [[91.2, 15.3], [107.4, 26.5]], [[107.4, 26.5], [107.4, 29.4]], [[109, 30.2], [100, 31.7], [92, 31.7], [82.4, 29.8]], [[82.4, 29.8], [82.4, 34.5]]], oval: [[[79.4, -3], [79.4, 2.4]], [[79.5, 2.3], [93.3, 9]], [[93.3, 9], [98.5, 11]], [[99, 10.8], [99, 60]]] }[kind];
     const pos = [], uu = [], idx = [], N = 96; for (const line of PR) for (let j = 0; j < line.length; j++) { const b = pos.length / 3, [r, y] = line[j]; for (let i = 0; i <= N; i++) { const a = i / N * TAU; pos.push(Math.sin(a) * r * k, 8 + (y - 8) * k, Math.cos(a) * r * k); uu.push(1 - i / N); } if (j) for (let i = 0; i < N; i++) { const p = b - N - 1 + i, q = b + i; idx.push(p, q, q + 1, p, q + 1, p + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('au', new THREE.Float32BufferAttribute(uu, 1)); g.setIndex(idx); this.top = { r: 100 * k, y: 30 * k };
-    const w = this.v.hills * .131, U = this.bowlU = { A: { value: null }, B: { value: null }, has: { value: 0 }, hasB: { value: 0 }, t: this.time, ch: this.cheer, g: { value: this.L.gain }, ni: this.nightU, off: { value: w }, tw: { value: this.q > 0 ? 1 : 0 } };
-    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: U, fog: false, vertexShader: 'attribute float au;varying float u;varying vec3 w;void main(){u=au;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `varying float u;varying vec3 w;uniform sampler2D A,B;uniform float has,hasB,t,ch,g,ni,off,tw;
+    const w = this.v.hills * .131, U = this.bowlU = { A: { value: null }, B: { value: null }, has: { value: 0 }, hasB: { value: 0 }, t: this.time, ch: this.cheer, g: { value: this.L.gain }, ni: this.nightU, off: { value: w }, tw: { value: this.q > 0 ? 1 : 0 }, hz: { value: C(this.L.fog) } };
+    const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: U, fog: false, vertexShader: 'attribute float au;varying float u;varying vec3 w;void main(){u=au;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', fragmentShader: `varying float u;varying vec3 w;uniform sampler2D A,B;uniform float has,hasB,t,ch,g,ni,off,tw;uniform vec3 hz;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 void main(){ if(has<.5)discard; float el=degrees(atan(w.y-8.,length(w.xz)));float v=(el+8.)/33.75;if(v>.998)discard;vec2 q=vec2(u+off,max(v,.004));vec4 a=texture2D(A,q);
 if(hasB>.5){ vec2 c=vec2(q.x*2100.,q.y*92.);vec2 id=floor(c);float r=h(id),e=clamp(ch,0.,1.);float s=sin(t*(.7+r*1.1)+r*40.)*.10*(.2+e);float on=smoothstep(-.04,.04,e*1.12-r*.96-.06+s);
  float bob=sin(t*(5.+2.*h(id.yx))+r*30.)*.0011*e*tw;vec4 b=texture2D(B,vec2(q.x,q.y+bob*step(.02,on)));a=mix(a,b,on); }
-vec3 k=a.rgb/max(a.a,.02);k*=g*1.5;k=mix(vec3(dot(k,vec3(.25,.65,.1))),k,1.06);float l=max(k.r,max(k.g,k.b));k*=1.+smoothstep(1.25,1.5,l)*3.*ni;
+vec3 k=a.rgb/max(a.a,.02);k*=g*1.5;float y0=dot(k,vec3(.25,.65,.1));k=mix(vec3(y0),k,.92);k*=1.+.75*(1.-ni)*smoothstep(.34,.0,y0)*.8;k=mix(k,hz,.045*(1.-ni)+.01);float l=max(k.r,max(k.g,k.b));k*=1.+smoothstep(1.25,1.5,l)*3.*ni;
 float fl=step(.99965,h(floor(vec2(u*1500.,v*110.))+floor(t*7.)*3.1))*step(v,.80)*step(.16,v)*(.25+ch)*step(.4,ni);k+=fl*4.;
 gl_FragColor=vec4(k,a.a);
 #include <tonemapping_fragment>

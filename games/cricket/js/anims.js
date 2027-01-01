@@ -314,21 +314,35 @@ export function gait(P, phase, speed, o = {}) {
 // time for a full left-right cycle: long slow strides at a walk, short quick ones at a sprint
 export const gaitPeriod = v => v < 1.9 ? lerp(1.34, 1.00, clamp(v / 1.8, 0, 1)) : lerp(.76, .56, clamp((v - 2) / 5.5, 0, 1));
 
-// ================================================================= animator: crossfades in pose space
+// ================================================================= animator
+// A change of action keeps the speed the body already has: the gap between the old movement and the new one, and how fast it is changing,
+// fades to nothing along a curve with no corner in it. So nobody stops dead or jolts between one action and the next.
+const SWAP = [[12, 15, 3], [18, 21, 3], [24, 27, 3], [30, 32, 2], [43, 44, 1], [45, 46, 1], [47, 48, 1], [49, 50, 1], [51, 53, 2], [55, 56, 1]];
+export function mirrorPose(P) { for (const [a, b, n] of SWAP) for (let i = 0; i < n; i++) { const t = P[a + i]; P[a + i] = P[b + i]; P[b + i] = t; } for (const i of [0, 3, 5, 6, 8, 9, 11, 12, 15, 18, 21, 24, 27, 30, 32, 34, 37, 40, 49, 50, 52, 54]) P[i] = -P[i]; }
 export class Animator {
-  constructor() { this.P = REST.slice(); this.F = REST.slice(); this.A = REST.slice(); this.clip = CLIPS.stand; this.t = Math.random() * 3; this.rate = 1; this.bl = 1; this.blT = .2; this.mode = 'clip'; this.phase = Math.random(); this.speed = 0; this.go = {}; this.off = null; this.done = false; this.queue = null; this.over = null; this.ct = [1, 1]; }
-  play(name, { blend = .18, rate = 1, t = 0, next = null, off = null } = {}) { const c = CLIPS[name]; if (!c) throw new Error('no clip ' + name); this.F.set(this.P); this.bl = 0; this.blT = blend || 1e-4; this.clip = c; this.t = t; this.rate = rate; this.mode = 'clip'; this.done = false; this.queue = next; this.off = off; return this; }
-  move(speed, o = {}) { if (this.mode !== 'gait') { this.F.set(this.P); this.bl = 0; this.blT = .2; this.mode = 'gait'; let b = 1e9; const P = this.P, A = this.A; for (let i = 0; i < 16; i++) { gait(A, i / 16, speed, o); let e = 0; for (const j of [24, 27]) e += Math.hypot(A[j] - P[j] + P[0], A[j + 2] - P[j + 2] + P[2]) + 1.6 * Math.abs(A[j + 1] - P[j + 1]); if (e < b) { b = e; this.phase = i / 16; } } /* set off on whichever foot is ready */ } this.speed = speed; this.go = o; }
+  constructor() { this.P = REST.slice(); this.F = new Float32Array(NCH); this.V = new Float32Array(NCH); this.O = REST.slice(); this.O1 = REST.slice(); this.od = 0; this.A = REST.slice(); this.clip = CLIPS.stand; this.t = Math.random() * 3; this.rate = 1; this.bl = 1; this.blT = .2; this.mode = 'clip'; this.phase = Math.random(); this.speed = 0; this.go = {}; this.off = null; this.done = false; this.queue = null; this.over = null; this.ct = [1, 1]; }
+  play(name, { blend = .18, rate = 1, t = 0, next = null, off = null } = {}) { const c = CLIPS[name]; if (!c) throw new Error('no clip ' + name); this.turn(blend); this.clip = c; this.t = t; this.rate = rate; this.mode = 'clip'; this.done = false; this.queue = next; this.off = off; return this; }
+  move(speed, o = {}) { if (this.mode !== 'gait') { this.turn(.24); this.mode = 'gait'; let b = 1e9; const P = this.P, A = this.A; for (let i = 0; i < 16; i++) { gait(A, i / 16, speed, o); let e = 0; for (const j of [24, 27]) e += Math.hypot(A[j] - P[j] + P[0], A[j + 2] - P[j + 2] + P[2]) + 1.6 * Math.abs(A[j + 1] - P[j + 1]); if (e < b) { b = e; this.phase = i / 16; } } /* set off on whichever foot is ready */ } this.speed = speed; this.go = o; }
   isPlaying(n) { return this.mode === 'clip' && this.clip.name === n; }
   // shift the origin of the current pose (used when a clip has carried the hips forward)
-  rebase(dx, dz) { for (const a of [this.P, this.F]) { for (const i of [0, 24, 27, 34]) { a[i] -= dx; a[i + 2] -= dz; } if (a[47] < .5) { a[12] -= dx; a[14] -= dz; } if (a[48] < .5) { a[15] -= dx; a[17] -= dz; } } }
+  rebase(dx, dz) { for (const a of [this.P, this.O, this.O1]) { for (const i of [0, 24, 27, 34]) { a[i] -= dx; a[i + 2] -= dz; } if (a[47] < .5) { a[12] -= dx; a[14] -= dz; } if (a[48] < .5) { a[15] -= dx; a[17] -= dz; } } }
+  mirror() { for (const a of [this.P, this.O, this.O1]) mirrorPose(a); } // the same pose, when the player starts to be drawn the other way round
+  snap() { this.fresh = false; this.bl = 1; this.update(0); this.P.set(this.A); this.O.set(this.A); this.O1.set(this.A); this.od = 0; } // be in the new pose at once
+  turn(blend) { this.bl = 0; this.blT = Math.max(1e-4, blend * 1.3); this.fresh = true; }
+  // start of a change: measure the gap to the new movement (A now, B a moment ago)
+  gap(dt) { const { A, O, O1, F, V, B } = this, T = this.blT, h = this.od;
+    for (const [i, s] of [[12, 47], [15, 48]]) if (this.space && Math.abs(O[s] - A[s]) > .5) { this.space(O, i, A[s]); this.space(O1, i, A[s]); }
+    for (let i = 0; i < NCH; i++) { F[i] = O[i] - A[i]; V[i] = h > 0 && dt > 0 ? clamp(((O[i] - O1[i]) / h - (A[i] - B[i]) / dt) * T, -1.5, 1.5) : 0; } }
   update(dt) {
+    const was = this.fresh && dt > 0; if (was) { this.fresh = false; const B = this.B ||= new Float32Array(NCH); if (this.mode === 'gait') gait(B, this.phase, this.speed, this.go); else this.clip.sample(this.t, B); }
     if (this.mode === 'gait') { this.phase += dt / gaitPeriod(this.speed) / (this.go.c?.cad || 1); gait(this.A, this.phase, this.speed, this.go); this.ct[0] = CT[0]; this.ct[1] = CT[1]; }
     else {
       this.t += dt * this.rate; const c = this.clip; c.sample(this.t, this.A); if (this.off) this.contact(c);
       if (!c.loop && this.t >= c.dur && !this.done) { this.done = true; if (this.queue) { const q = this.queue; this.queue = null; this.play(q, { blend: .3 }); return this.update(0); } }
     }
-    if (this.bl < 1) { this.bl = Math.min(1, this.bl + dt / this.blT); const k = ss(this.bl); const { P, F, A } = this; for (let i = 0; i < NCH; i++) P[i] = F[i] + (A[i] - F[i]) * k; } else this.P.set(this.A);
+    if (was) this.gap(dt); const { P, F, V, A, O, O1 } = this; if (dt > 0) { O1.set(O); this.od = dt; }
+    if (this.fresh) P.set(O); else if (this.bl < 1) { const s = this.bl = Math.min(1, this.bl + dt / this.blT), q = (1 - s) ** 3, a = q * (1 + 3 * s + 6 * s * s), b = q * s * (1 + 3 * s); for (let i = 0; i < NCH; i++) P[i] = A[i] + F[i] * a + V[i] * b; } else P.set(A);
+    O.set(P);
     if (this.over) { const o = this.over; o.t += dt; const w = Math.min(1, o.t / .12) * clamp((o.dur - o.t) / .15, 0, 1); if (w <= 0) this.over = null; else for (const g in o.set) { const [a, n] = CH[g]; for (let j = 0; j < n; j++) this.P[a + j] += ((n === 1 ? o.set[g] : o.set[g][j]) - this.P[a + j]) * w; } }
   }
   contact(c) { // pull the blade onto the real ball position around the moment of contact
