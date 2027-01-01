@@ -18,7 +18,8 @@ export const SKILLS = {
   'Swing King': ['bowl', 'More swing, and the ball swings for longer'], 'Death Expert': ['bowl', 'Pinpoint yorkers at the end of an innings'], Express: ['bowl', 'Extra pace'], Mystery: ['bowl', 'Batters pick the length late'], 'Big Turner': ['bowl', 'More turn off the pitch'], Miser: ['bowl', 'Better accuracy, fewer loose balls'], 'New Ball': ['bowl', 'Bonus with the new ball'], 'Partnership Breaker': ['bowl', 'Bonus against a stand of 50 or more'],
   'Safe Hands': ['field', 'Holds nearly everything'], 'Rocket Arm': ['field', 'Flat, fast throws'], Athlete: ['field', 'Covers more ground and dives further']
 };
-export const BOWL = { RF: ['Right-arm fast', 142], RFM: ['Right-arm fast-medium', 133], RM: ['Right-arm medium', 122], LF: ['Left-arm fast', 140], LFM: ['Left-arm fast-medium', 131], OB: ['Right-arm off-break', 86], LB: ['Right-arm leg-break', 84], SLA: ['Slow left-arm orthodox', 85], LWS: ['Left-arm wrist-spin', 82], '-': ['Does not bowl', 0] };
+export const BOWL = { RF: ['Right-arm fast', 142], RFM: ['Right-arm fast-medium', 133], RM: ['Right-arm medium', 122], LF: ['Left-arm fast', 140], LFM: ['Left-arm fast-medium', 131], LM: ['Left-arm medium', 120], OB: ['Right-arm off-break', 86], LB: ['Right-arm leg-break', 84], SLA: ['Slow left-arm orthodox', 85], LWS: ['Left-arm wrist-spin', 82], '-': ['Does not bowl', 0] };
+export const armOf = t => ['LF', 'LFM', 'LM', 'SLA', 'LWS'].includes(t) ? 'L' : 'R'; // LB is a right-armer's leg-break
 export const isSpin = t => ['OB', 'LB', 'SLA', 'LWS'].includes(t), isPace = t => t && t !== '-' && !isSpin(t);
 
 // name | bat hand | role | bowling | batting | power | bowling rating | fielding | skills | c = captain
@@ -189,10 +190,10 @@ export function buildTeams() {
       const [name, hand, role, bowl, bat, pow, bw, fld, sk, cap] = row.split('|'), r = rng(hash(t.id + name)); let num; do num = 1 + Math.floor(r() * 98); while (used.has(num)); used.add(num);
       const B = +bat, W = +bw, j = k => (r() - .5) * k, fair = t.tones[Math.floor(r() * t.tones.length)], light = fair < 2;
       return {
-        id: t.id + i, name, num, hand, role, bowl, throwArm: /^L|^SLA/.test(bowl) ? 'L' : 'R', cap: cap === 'c', skills: sk ? sk.split(',') : [],
+        id: t.id + i, name, num, hand, role, bowl, throwArm: armOf(bowl), cap: cap === 'c', skills: sk ? sk.split(',') : [],
         bat: B, pow: +pow, tim: cl(B + j(8)), vsPace: cl(B + j(10)), vsSpin: cl(B + j(10)), run: cl(70 + j(40) + (sk?.includes('Sprinter') ? 15 : 0)), temp: cl(B * .8 + 15 + j(16)),
         bw: W, pace: BOWL[bowl][1] ? Math.round(BOWL[bowl][1] + j(8) + (sk?.includes('Express') ? 6 : 0)) : 0, acc: W ? cl(W + j(8)) : 10, mov: W ? cl(W + j(12)) : 10, stam: W ? cl(74 + j(30)) : 40,
-        fld: +fld, look: { tone: fair, hair: light ? HAIR[Math.floor(r() * 6)] : HAIR[Math.floor(r() * 3)], style: r() < .62 ? 0 : 1, beard: r() < .3 ? 0 : +(r() * .9 + .1).toFixed(2), build: r() < .4 ? 0 : r() < .55 ? 1 : 2, h: +(0.965 + r() * .085 + (isPace(bowl) && W > 75 ? .03 : 0)).toFixed(3), celeb: Math.floor(r() * 10), ton: Math.floor(r() * 5) }
+        fld: +fld, look: { tone: fair, hair: light ? HAIR[Math.floor(r() * 6)] : HAIR[Math.floor(r() * 3)], style: r() < .62 ? 0 : 1, beard: r() < .3 ? 0 : +(r() * .9 + .1).toFixed(2), build: r() < .4 ? 0 : r() < .55 ? 1 : 2, h: +(0.965 + r() * .085 + (isPace(bowl) && W > 75 ? .03 : 0)).toFixed(3), celeb: Math.floor(r() * 22), ton: Math.floor(r() * 10) }
       };
     });
     return { id: t.id, name: t.name, code: t.code, rank: t.rank, kit: t.kit, players, xi: defaultXI(players), };

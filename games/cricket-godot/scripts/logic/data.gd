@@ -346,7 +346,7 @@ static func build_teams():
 			var light = fair < 2
 			return {
 				"id": str(t.id, i), "name": name_, "num": num, "hand": hand, "role": role, "bowl": bowl,
-				"throwArm": "L" if JS.rx("^L|^SLA", bowl) else "R", "cap": cap == "c",
+				"throwArm": "L" if bowl in ["LF", "LFM", "SLA", "LWS"] else "R", "cap": cap == "c",
 				"skills": Array(sk.split(",")) if sk else [], "bat": B, "pow": float(pow_), "tim": cl(B + j.call(8)),
 				"vsPace": cl(B + j.call(10)), "vsSpin": cl(B + j.call(10)),
 				"run": cl(70 + j.call(40) + (15 if "Sprinter" in sk else 0)), "temp": cl(B * 0.8 + 15 + j.call(16)),

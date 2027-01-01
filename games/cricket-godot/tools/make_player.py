@@ -579,6 +579,9 @@ def normals(m,P):
     for k in range(3): np.add.at(W,ids[T[:,k]],fn)
     N=W[ids]; return N/(np.linalg.norm(N,axis=1)[:,None]+1e-12)
 HEADY=('head','neck','eyes','hair','brow','lash','cap','hat','helmet','lo_head','lo_neck')
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from keep_joints import keep
+for b in(0,1):
+    for n,d in keep({n:(m['D'][b],m['W']) for n,m in mods.items()}).items(): mods[n]['D']=np.array(mods[n]['D']); mods[n]['D'][b]=d
 out={};tot=0
 for n,m in mods.items():
     W=m['W']; ix=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,ix,1); w[w<.03]=0; w/=w.sum(1)[:,None]; ix=np.where(w>0,ix,0); uv=m['uv'].copy(); uv[:,1]=1-uv[:,1]

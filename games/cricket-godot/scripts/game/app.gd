@@ -21,6 +21,10 @@ func _ready() -> void:
 	cfg = Store.DEFAULTS.duplicate()
 	cfg.merge(Store.fetch("settings", {}), true)
 	teams = Store.fetch("teams", [])
+	for t in teams: # saves made before this was fixed had right-arm leg-spinners bowling left-handed
+		for p in t.players:
+			if p.bowl == "LB":
+				p.throwArm = "R"
 	if teams.is_empty():
 		teams = Data.build_teams()
 	fav = Store.fetch("fav", "IND")

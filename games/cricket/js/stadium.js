@@ -6,9 +6,9 @@ const TAU = Math.PI * 2, C = h => new THREE.Color(h), lerp = (a, b, t) => a + (b
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 const ctex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const LIGHTS = { // sun, a little fill from the sky, fog colour, exposure, and how bright the photographed sky and rendered stands are
-  day: { sun: '#fff1da', sunI: 4.4, pos: [-38, 62, -34], hemi: ['#cfe2ff', '#5d7a43', .12], fog: '#c3d3e2', exp: 1.55, night: 0, env: 1.15, sky: 'sky_day', skyI: .80, gain: 1.12 },
-  dusk: { sun: '#ffb47a', sunI: 4.0, pos: [-62, 24, 30], hemi: ['#c9b9d6', '#5f6b3e', 0.37], fog: '#a99aa8', exp: 1.45, night: .55, env: 1.37, sky: 'sky_dusk', skyI: .75, gain: 1.0 },
-  night: { sun: '#f1f5ff', sunI: 4.2, pos: [-34, 58, 30], hemi: ['#aebfe2', '#4a5f3a', .30], fog: '#141b28', exp: 1.32, night: 1, env: 1.0, sky: null, skyI: 1, gain: 1.0 }
+  day: { sun: '#fff1da', sunI: 6.6, pos: [-54, 54, 16], hemi: ['#cfe2ff', '#5d7a43', .12], fog: '#c3d3e2', exp: 1.28, night: 0, env: 1.25, sky: 'sky_day', skyI: .95, gain: 1.34 },
+  dusk: { sun: '#ffb47a', sunI: 5.6, pos: [-62, 26, 30], hemi: ['#c9b9d6', '#5f6b3e', 0.37], fog: '#a99aa8', exp: 1.32, night: .55, env: 1.45, sky: 'sky_dusk', skyI: .82, gain: 1.1 },
+  night: { sun: '#f1f5ff', sunI: 5.2, pos: [-40, 54, 30], hemi: ['#aebfe2', '#4a5f3a', .30], fog: '#141b28', exp: 1.26, night: 1, env: 1.15, sky: null, skyI: 1, gain: 1.0 }
 };
 // fictional sponsors only
 const SPONSORS = [['VAJRA BATS', '#8f1d2c', '#fff4dd'], ['Monsoon Tea', '#0f5b46', '#f6e7b8'], ['KITE MOBILE', '#1b4fa0', '#ffffff'], ['Saffron Bank', '#d9701a', '#fff6e6'], ['LONGLEG AIR', '#0b2f4f', '#ffd36b'], ['Gully Cola', '#b3161f', '#ffffff'], ['MAIDAN PAINTS', '#f1ece0', '#1d2a24'], ['Tenth Over Tyres', '#1b1c1f', '#f3c43c']];
@@ -49,10 +49,10 @@ float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float 
         .replace('#include <map_fragment>', `vec3 g1=texture2D(map,vMapUv).rgb,g2=texture2D(map,vMapUv*.137+.31).rgb; float lu=dot(g1,vec3(.35,.5,.15)),l2=dot(g2,vec3(.35,.5,.15));
 float r=length(vG); float far=smoothstep(12.,60.,length(vViewPosition)); float tx=mix(lu*2.6,.92,far*.75)*(.80+l2*.62);
 float st=uPat>.5?sin(vG.y*3.14159/5.2)*1.:sin(vG.x*3.14159/6.)*sin(vG.y*3.14159/6.); float sw=fwidth(st)+.05; float stripe=smoothstep(-sw,sw,st);
-vec3 base=mix(vec3(.085,.205,.040),vec3(.130,.285,.055),stripe); float n1=nn(vG*.09),n2=nn(vG*.6);
-base=mix(base,base*vec3(1.22,1.10,.92),n1*.5); base*=.9+.2*n2; base=mix(base,vec3(.30,.27,.10),uDry*(.25+.4*n1)*smoothstep(.2,.8,n2));
-float sq=(1.-smoothstep(9.5,11.,abs(vG.x)))*(1.-smoothstep(12.5,14.,abs(vG.y))); float strip=step(.5,fract(vG.x/6.1+.25)); base=mix(base,mix(vec3(.215,.265,.085),vec3(.175,.245,.070),strip),sq*.75);
-float wr=(1.-smoothstep(.4,2.2,length((vG-vec2(0.,${(STZ + 2.6).toFixed(1)}))*vec2(1.,.45))))+(1.-smoothstep(.4,2.2,length((vG+vec2(0.,${(STZ + 2.6).toFixed(1)}))*vec2(1.,.45)))); base=mix(base,vec3(.36,.27,.14),clamp(wr,0.,1.)*.45*(.5+n2));
+vec3 base=mix(vec3(.056,.118,.026),vec3(.082,.160,.036),stripe); float n1=nn(vG*.09),n2=nn(vG*.6);
+base=mix(base,base*vec3(1.22,1.10,.92),n1*.5); base*=.9+.2*n2; base=mix(base,vec3(.20,.18,.075),uDry*(.25+.4*n1)*smoothstep(.2,.8,n2));
+float sq=(1.-smoothstep(9.5,11.,abs(vG.x)))*(1.-smoothstep(12.5,14.,abs(vG.y))); float strip=step(.5,fract(vG.x/6.1+.25)); base=mix(base,mix(vec3(.135,.165,.060),vec3(.108,.150,.048),strip),sq*.75);
+float wr=(1.-smoothstep(.4,2.2,length((vG-vec2(0.,${(STZ + 2.6).toFixed(1)}))*vec2(1.,.45))))+(1.-smoothstep(.4,2.2,length((vG+vec2(0.,${(STZ + 2.6).toFixed(1)}))*vec2(1.,.45)))); base=mix(base,vec3(.25,.19,.11),clamp(wr,0.,1.)*.45*(.5+n2));
 vec3 c=base*tx*1.45; vec2 q=vec2(vG.x,max(0.,abs(vG.y)-${STZ})); float circ=ln(length(q)-27.43,.05); c=mix(c,vec3(.86),circ*.85*step(.38,fract(atan(vG.y,vG.x)*40.)+far));
 if(r>uR+.6){ float o=smoothstep(uR+.6,uR+1.2,r); c=mix(c,c*.78,o); } diffuseColor.rgb=c;`)
         .replace('#include <normal_fragment_maps>', 'float nf=1.-smoothstep(8.,40.,length(vViewPosition)); if(nf>.01){\n#include <normal_fragment_maps>\n}');
@@ -70,7 +70,7 @@ float gr=uG*(.55+.6*nn(vG*vec2(5.,2.)))*(1.-smoothstep(.9,1.5,abs(vG.x))*.4); c=
 float az=abs(vG.y); float foot=(1.-smoothstep(.15,.75,length(vec2(abs(vG.x)-.62,(az-7.4)*.45)))); c=mix(c,c*vec3(.72,.62,.52),foot*(.25+.75*uW)); float mid=(1.-smoothstep(.2,1.,abs(vG.x)))*(1.-smoothstep(3.5,7.,abs(az-5.))); c=mix(c,c*1.07,mid*.6);
 float ck=smoothstep(.47,.5,abs(nn(vG*vec2(2.6,1.7)+n2*.22)-.5)*2.*.52+.0); float crk=1.-smoothstep(.0,.035,abs(nn(vG*vec2(3.1,2.2))-.5)); c*=1.-crk*.5*uCr*(.25+.75*uW)*step(az,9.5);
 float ax=abs(vG.x); float w=ln(az-${STZ.toFixed(2)},.026)*step(ax,1.33)+ln(az-${CRZ.toFixed(2)},.026)*step(ax,1.83)+(ln(ax-1.32,.026)*step(${(CRZ).toFixed(2)},az)*step(az,11.3))+ln(ax-.89,.018)*step(${CRZ.toFixed(2)},az)*step(az,${(STZ).toFixed(2)}); float wn=.80+.2*n2; c=mix(c,vec3(.93)*wn,clamp(w,0.,1.)*.93);
-diffuseColor.rgb=c; diffuseColor.a=(1.-smoothstep(1.50,1.62+n2*.10,ax))*(1.-smoothstep(11.6,12.1+n2*.3,az));`);
+diffuseColor.rgb=c*.62; diffuseColor.a=(1.-smoothstep(1.50,1.62+n2*.10,ax))*(1.-smoothstep(11.6,12.1+n2*.3,az));`);
     };
     const g = new THREE.PlaneGeometry(3.5, 25, 1, 1); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, p.getX(i) / 2.4, p.getZ(i) / 2.4); const q = new THREE.Mesh(g, m); q.position.y = .006; q.receiveShadow = true; q.renderOrder = 1; G.add(q);
   }
@@ -93,7 +93,7 @@ float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((
 void main(){ if(has<.5)discard; float el=degrees(atan(w.y-8.,length(w.xz)));float v=(el+8.)/33.75;if(v>.998)discard;vec2 q=vec2(u+off,max(v,.004));vec4 a=texture2D(A,q);
 if(hasB>.5){ vec2 c=vec2(q.x*2100.,q.y*92.);vec2 id=floor(c);float r=h(id),e=clamp(ch,0.,1.);float s=sin(t*(.7+r*1.1)+r*40.)*.10*(.2+e);float on=smoothstep(-.04,.04,e*1.12-r*.96-.06+s);
  float bob=sin(t*(5.+2.*h(id.yx))+r*30.)*.0011*e*tw;vec4 b=texture2D(B,vec2(q.x,q.y+bob*step(.02,on)));a=mix(a,b,on); }
-vec3 k=a.rgb/max(a.a,.02);k*=g*1.5;float l=max(k.r,max(k.g,k.b));k*=1.+smoothstep(1.25,1.5,l)*3.*ni;
+vec3 k=a.rgb/max(a.a,.02);k*=g*1.5;k=mix(vec3(dot(k,vec3(.25,.65,.1))),k,.80);float l=max(k.r,max(k.g,k.b));k*=1.+smoothstep(1.25,1.5,l)*3.*ni;
 float fl=step(.99965,h(floor(vec2(u*1500.,v*110.))+floor(t*7.)*3.1))*step(v,.80)*step(.16,v)*(.25+ch)*step(.4,ni);k+=fl*4.;
 gl_FragColor=vec4(k,a.a);
 #include <tonemapping_fragment>

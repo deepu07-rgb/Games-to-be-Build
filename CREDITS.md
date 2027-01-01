@@ -9,7 +9,7 @@
 
 - three.js r160 (MIT).
 - Player body, face and hands: built from MakeHuman base mesh, targets and rig in github.com/makehumancommunity/mpfb2 (assets CC0). Kit, pads, gloves, helmet, bat, stumps, trophy, stands and crowd were modelled for this game.
-- Players in `games/cricket-godot`: skin photographs, hair, eyebrows, eyelashes, eyes, shirt, trousers and shoes come from the MakeHuman asset collection (Data Collection AB, Joel Palmius, Jonas Hauquier; CC0), taken from the npm package `ara3d-data` 1.4.0 (CC0-1.0). Colours were evened out, maker's marks removed, and the clothes re-made as team kits.
+- Players in both versions: skin photographs, hair, eyebrows, eyelashes, eyes, shirt, trousers and shoes come from the MakeHuman asset collection (Data Collection AB, Joel Palmius, Jonas Hauquier; CC0), taken from the npm package `ara3d-data` 1.4.0 (CC0-1.0). Colours were evened out, maker's marks removed, and the clothes re-made as team kits.
 - Skies: Poly Haven, CC0. kloofendal_48d_partly_cloudy_puresky, belfast_sunset_puresky.
 - Turf and pitch: Poly Haven, CC0. leafy_grass, sparse_grass, dry_ground_01.
 - Sounds: Freesound, all CC0. OroborosNZ 141249, 141250, 141254; GH0STY_XD 594342; ldezem 386228; rupertcole 575763; elise_admina 580301. Edited, mixed and looped.
