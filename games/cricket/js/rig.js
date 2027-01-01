@@ -27,7 +27,7 @@ export const HAND = {
 
 // ---------------------------------------------------------------- tiny vector maths on plain arrays (no allocation in the hot path)
 const V = () => new THREE.Vector3();
-const _x = V(), _y = V(), _z = V(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _n = V(), _p = V();
+const _x = V(), _y = V(), _z = V(), _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _n = V(), _p = V(), _f = V(), _g = V(), _h = V();
 const mA = new THREE.Matrix4(), mB = new THREE.Matrix4();
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
 function basisQ(out, prim, sec) { // orthonormal basis with x=prim, z=prim×sec
@@ -237,6 +237,7 @@ export function makeBat(c1 = '#c0392b', c2 = '#f4d03f') {
 
 // ---------------------------------------------------------------- skeleton instance
 export class Rig {
+  static G = [1.2, .9, .2, 4, .5, .16]; // batting grip: how far a hand turns round the handle and slants along it to keep the wrist straight, elbow step in radians, how much a bent wrist and a moved elbow each count, and how far the shoulder goes with a hand at full stretch
   constructor(model, geo, mat) {
     this.m = model; const bs = this.bones = model.bones.map(b => { const o = new THREE.Bone(); o.name = b.name; o.position.copy(b.off); return o; });
     model.bones.forEach((b, i) => { if (b.parent >= 0) bs[b.parent].add(bs[i]); });
@@ -246,9 +247,67 @@ export class Rig {
     this.R = bs.map(() => new THREE.Quaternion()); this.X = bs.map(() => new THREE.Vector3()); // posed world rotation and head position in character space
     this.batP = new THREE.Vector3(); this.batQ = new THREE.Quaternion(); this.bat = null; this.mirror = false;
     this.palmL = new THREE.Vector3(); this.palmR = new THREE.Vector3(); this.holdL = new THREE.Vector3(); this.holdR = new THREE.Vector3(); // middle of the palm, and of a ball held in it
-    this.lq = bs.map(() => new THREE.Quaternion());
+    this.lq = bs.map(() => new THREE.Quaternion()); this.miss = new THREE.Vector3();
   }
   attachBat(b) { this.bat = b; this.group.add(b); }
+  // Swings a batting elbow round the line from shoulder to wrist until the forearm runs into the hand, keeping near the pose's own elbow (n).
+  // All positions are weighed together rather than picking the best one, so the elbow never jumps from one frame to the next.
+  _elbow(l, c, n, ca, sa, d, w, left) {
+    const yb = _f.set(0, 1, 0).applyQuaternion(this.batQ), xb = _g.set(1, 0, 0).applyQuaternion(this.batQ), zb = _h.set(0, 0, 1).applyQuaternion(this.batQ), m = _p.crossVectors(c, n); let sum = 0, mean = 0;
+    for (let i = -6; i <= 6; i++) {
+      const th = i * Rig.G[2], F = _b.copy(c).multiplyScalar(d - ca * l.la).addScaledVector(n, -sa * l.la * Math.cos(th)).addScaledVector(m, -sa * l.la * Math.sin(th)).normalize();
+      const x = F.dot(xb), y = F.dot(yb), z = F.dot(zb), flat = Math.hypot(x, z), de = Math.atan2(z, -x), turn = Rig.G[0] * Math.sin(de) * Math.min(1, flat * 1.6), sl = -.22 + Rig.G[1] * Math.max(-1, Math.min(1, y + .22)); // as in grip
+      const bend = Math.acos(Math.max(-1, Math.min(1, (flat * Math.cos(de - turn) + y * sl) / Math.hypot(1, sl)))), k = Math.exp(-(bend * bend * Rig.G[3] + th * th * Rig.G[4])); sum += k; mean += k * th;
+    }
+    mean *= w / sum; n.multiplyScalar(Math.cos(mean)).addScaledVector(m, Math.sin(mean));
+  }
+  _arms(P, gl, gr) {
+    const { L, bi } = this.m, R = this.R, X = this.X, q0 = Rig.q0, q1 = Rig.q1, q2 = Rig.q2, q3 = Rig.q3; let most = 1e-5;
+    for (const s of ['l', 'r']) {
+      const l = L[s], left = s === 'l', o = left ? 12 : 15, po = left ? 18 : 21, w = left ? gl : gr, hs = P[left ? 47 : 48], ci = this._child('clav_' + s, 'spine3');
+      const chest = R[bi.spine3];
+      // free-hand target, optionally in chest space (relative to shoulder)
+      _a.set(P[o], P[o + 1], P[o + 2]); _e.set(P[po], P[po + 1], P[po + 2]);
+      if (hs > 0) { _b.copy(_a).applyQuaternion(chest).add(X[ci]); _a.lerp(_b, hs); _b.copy(_e).applyQuaternion(chest); _e.lerp(_b, hs); }
+      // grip target: top hand near the top of the handle, bottom hand below it
+      const top = left ? 1 : 0, along = top ? .055 : .165; let hq = null;
+      // palm wraps the handle: finger axis runs across it, knuckles face away from the palm. The second pass turns the hand
+      // round the handle and slants the fingers along it, so that the wrist follows the forearm instead of folding back.
+      const grip = (roll, slant) => {
+        const yb = _y.set(0, 1, 0).applyQuaternion(this.batQ), zb = _z.set(0, 0, 1).applyQuaternion(this.batQ), xb = _x.set(1, 0, 0).applyQuaternion(this.batQ);
+        const dors = _p.copy(zb).multiplyScalar(left ? 1 : -1).applyAxisAngle(yb, roll); // the top hand's knuckles face down the pitch, the bottom hand's face back; fingers point away from the body
+        const fdir = _c.crossVectors(yb, dors).multiplyScalar(left ? -1 : 1).addScaledVector(yb, slant).normalize();
+        q2.copy(basisQ(q3, fdir, dors)).multiply(l.qH); hq = q2;
+        _a.copy(_f).lerp(_b.copy(this.batP).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.batQ), -along).sub(_n.copy(l.palm).applyQuaternion(q2)), w); // wrist so the palm sits on the handle
+      };
+      _f.copy(_a); let fi; for (let pass = w > 0 ? 0 : 1; pass < 2; pass++) {
+      if (w > 0 && !pass) grip(0, -.22); else if (w > 0) {
+        const F = _g.copy(l.df).applyQuaternion(R[fi]), yb = _y.set(0, 1, 0).applyQuaternion(this.batQ), up = F.dot(yb), H = _h.copy(l.fd).applyQuaternion(q2); F.addScaledVector(yb, -up); H.addScaledVector(yb, -H.dot(yb)).normalize();
+        const flat = F.length(), roll = Math.atan2(_n.crossVectors(H, F).dot(yb), H.dot(F)); // what is left of the forearm's direction across the handle
+        grip(Rig.G[0] * Math.sin(roll) * Math.min(1, flat * 1.6), -.22 + Rig.G[1] * Math.max(-1, Math.min(1, up + .22)));
+      }
+      // shoulder: clavicle lifts and swings towards the target, and goes with it at full stretch
+      _b.copy(l.clav).applyQuaternion(chest).add(X[ci]); _c.subVectors(_a, _b); const dist = _c.length(); _c.normalize(); _n.copy(l.clav).applyQuaternion(chest).normalize();
+      const reach = Math.min(1, dist / (l.la + l.lb)); const k = .16 + .16 * Math.max(0, _c.y) * reach + Rig.G[5] * Math.max(0, Math.min(1, (dist / (l.la + l.lb) - .84) / .26));
+      q3.setFromUnitVectors(_n, _y.copy(_n).lerp(_c, k * reach).normalize()); R[ci].copy(chest).premultiply(q3);
+      const ui = this._child('uarm_' + s, 'clav_' + s), S = X[ui]; _c.subVectors(_a, S); let d = _c.length(); const mx = (l.la + l.lb) * .998; if (d > mx) d = mx; if (d < .12) d = .12; _c.normalize();
+      const ca = (l.la * l.la + d * d - l.lb * l.lb) / (2 * l.la * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); _n.copy(_e).addScaledVector(_c, -_e.dot(_c)); if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_c, _c.y); _n.normalize();
+      if (w > 0 && pass) this._elbow(l, _c, _n, ca, sa, d, w, left);
+      const dirU = _d.copy(_c).multiplyScalar(ca).addScaledVector(_n, sa); const dirF = _b.copy(_c).multiplyScalar(d).addScaledVector(dirU, -l.la).normalize();
+      _p.crossVectors(_c, _n).negate(); // bend normal
+      R[ui].copy(basisQ(q3, dirU, _y.crossVectors(_p, dirU).clone())).multiply(l.qU);
+      fi = this._child('farm_' + s, 'uarm_' + s); R[fi].copy(basisQ(q3, dirF, _y.crossVectors(_p, dirF).clone())).multiply(l.qF);
+      }
+      const hi = this._child('hand_' + s, 'farm_' + s); if (w > .6) { _n.subVectors(X[hi], _a); const e = _n.lengthSq(); if (e > most) { most = e; this.miss.copy(_n); } }
+      // free hand orientation: forearm plus wrist flex / twist
+      const wo = left ? 51 : 53; q0.copy(R[fi]).multiply(l.wr); if (P[wo] || P[wo + 1]) { q1.setFromAxisAngle(l.wc, P[wo] * (left ? 1 : -1)); q0.multiply(q1); q1.setFromAxisAngle(l.df, P[wo + 1]); q0.multiply(q1); }
+      if (hq) { q0.slerp(hq, w); // share the wrist twist with the forearm so it does not candy-wrap
+        q1.copy(R[fi]).invert().multiply(q0); const pr = q1.x * l.df.x + q1.y * l.df.y + q1.z * l.df.z; const tw = 2 * Math.atan2(pr, q1.w); const t2 = tw > Math.PI ? tw - 2 * Math.PI : tw < -Math.PI ? tw + 2 * Math.PI : tw; q3.setFromAxisAngle(l.df, t2 * .6); R[fi].multiply(q3); }
+      R[hi].copy(q0);
+      this._fingers(left ? 0 : 1, l, P[left ? 45 : 46], w, P[left ? 55 : 56]);
+      (left ? this.palmL : this.palmR).copy(l.palm).applyQuaternion(R[hi]).add(X[hi]); (left ? this.holdL : this.holdR).copy(l.hold).applyQuaternion(R[hi]).add(X[hi]);
+    }
+  }
   _child(name, par, q) { const i = this.m.bi[name], p = this.m.bi[par]; this.X[i].copy(this.m.off[i]).applyQuaternion(this.R[p]).add(this.X[p]); if (q) this.R[i].copy(q); return i; }
   solve(P) {
     const { bi, L } = this.m, R = this.R, X = this.X, q0 = Rig.q0, q1 = Rig.q1, q2 = Rig.q2, q3 = Rig.q3;
@@ -263,44 +322,8 @@ export class Rig {
     const gl = P[43], gr = P[44]; _d.set(P[37], P[38], P[39]).normalize(); _n.set(P[40], P[41], P[42]); // d: handle->toe, n: face normal
     _x.crossVectors(_d, _n); if (_x.lengthSq() < 1e-6) _x.set(1, 0, 0); _x.normalize(); _z.crossVectors(_x, _d).normalize(); // x = -y×z with y=-d
     _y.copy(_d).negate(); _x.crossVectors(_y, _z); this.batQ.setFromRotationMatrix(mA.makeBasis(_x, _y, _z)); this.batP.set(P[34], P[35], P[36]);
-    // arms
-    for (const s of ['l', 'r']) {
-      const l = L[s], left = s === 'l', o = left ? 12 : 15, po = left ? 18 : 21, w = left ? gl : gr, hs = P[left ? 47 : 48], ci = this._child('clav_' + s, 'spine3');
-      const chest = R[bi.spine3];
-      // free-hand target, optionally in chest space (relative to shoulder)
-      _a.set(P[o], P[o + 1], P[o + 2]); _e.set(P[po], P[po + 1], P[po + 2]);
-      if (hs > 0) { _b.copy(_a).applyQuaternion(chest).add(X[ci]); _a.lerp(_b, hs); _b.copy(_e).applyQuaternion(chest); _e.lerp(_b, hs); }
-      // grip target: top hand near the top of the handle, bottom hand below it
-      const top = left ? 1 : 0, along = top ? .055 : .165; let hq = null;
-      if (w > 0) {
-        // palm wraps the handle: finger axis runs across it, knuckles face away from the palm
-        const yb = _y.set(0, 1, 0).applyQuaternion(this.batQ), zb = _z.set(0, 0, 1).applyQuaternion(this.batQ), xb = _x.set(1, 0, 0).applyQuaternion(this.batQ);
-        // hand frame in bat space: dorsal direction and finger direction
-        const dors = _p.copy(xb).multiplyScalar(left ? .86 : .80).addScaledVector(zb, left ? .50 : -.35).normalize(); // off-side pointing knuckles
-        const fdir = _c.crossVectors(yb, dors).multiplyScalar(left ? -1 : 1).addScaledVector(yb, -.22).normalize();
-        q2.copy(basisQ(q3, fdir, dors)).multiply(l.qH); hq = q2;
-        _b.copy(this.batP).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.batQ), -along).sub(_n.copy(l.palm).applyQuaternion(q2)); // wrist so the palm sits on the handle
-        _a.lerp(_b, w);
-      }
-      // shoulder: clavicle lifts and swings towards the target
-      _b.copy(l.clav).applyQuaternion(chest).add(X[ci]); _c.subVectors(_a, _b); const dist = _c.length(); _c.normalize(); _n.copy(l.clav).applyQuaternion(chest).normalize();
-      const reach = Math.min(1, dist / (l.la + l.lb)); const k = .16 + .16 * Math.max(0, _c.y) * reach; q3.setFromUnitVectors(_n, _y.copy(_n).lerp(_c, k * reach).normalize()); R[ci].copy(chest).premultiply(q3);
-      const ui = this._child('uarm_' + s, 'clav_' + s), S = X[ui]; _c.subVectors(_a, S); let d = _c.length(); const mx = (l.la + l.lb) * .998; if (d > mx) d = mx; if (d < .12) d = .12; _c.normalize();
-      const ca = (l.la * l.la + d * d - l.lb * l.lb) / (2 * l.la * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca)); _n.copy(_e).addScaledVector(_c, -_e.dot(_c)); if (_n.lengthSq() < 1e-6) _n.set(0, -1, 0).addScaledVector(_c, _c.y); _n.normalize();
-      const dirU = _d.copy(_c).multiplyScalar(ca).addScaledVector(_n, sa); const dirF = _b.copy(_c).multiplyScalar(d).addScaledVector(dirU, -l.la).normalize();
-      _p.crossVectors(_c, _n).negate(); // bend normal
-      R[ui].copy(basisQ(q3, dirU, _y.crossVectors(_p, dirU).clone())).multiply(l.qU);
-      const fi = this._child('farm_' + s, 'uarm_' + s); R[fi].copy(basisQ(q3, dirF, _y.crossVectors(_p, dirF).clone())).multiply(l.qF);
-      const hi = this._child('hand_' + s, 'farm_' + s);
-      // free hand orientation: forearm plus wrist flex / twist
-      const wo = left ? 51 : 53; q0.copy(R[fi]).multiply(l.wr); if (P[wo] || P[wo + 1]) { q1.setFromAxisAngle(l.wc, P[wo] * (left ? 1 : -1)); q0.multiply(q1); q1.setFromAxisAngle(l.df, P[wo + 1]); q0.multiply(q1); }
-      if (hq) { q0.slerp(hq, w); // share the wrist twist with the forearm so it does not candy-wrap
-        q1.copy(R[fi]).invert().multiply(q0); const pr = q1.x * l.df.x + q1.y * l.df.y + q1.z * l.df.z; const tw = 2 * Math.atan2(pr, q1.w); const t2 = tw > Math.PI ? tw - 2 * Math.PI : tw < -Math.PI ? tw + 2 * Math.PI : tw; q3.setFromAxisAngle(l.df, t2 * .6); R[fi].multiply(q3); }
-      R[hi].copy(q0);
-      this._fingers(left ? 0 : 1, l, P[left ? 45 : 46], w, P[left ? 55 : 56]);
-      (left ? this.palmL : this.palmR).copy(l.palm).applyQuaternion(R[hi]).add(X[hi]); (left ? this.holdL : this.holdR).copy(l.hold).applyQuaternion(R[hi]).add(X[hi]);
-      // bat axes were clobbered: _d etc are scratch from here on
-    }
+    // arms. If a hand cannot quite reach the handle the bat gives way to it, and the arms are done once more.
+    this.miss.set(0, 0, 0); this._arms(P, gl, gr); for (let k = 0; k < 3 && this.miss.lengthSq() > 2e-5; k++) { this.batP.add(this.miss); this.miss.set(0, 0, 0); this._arms(P, gl, gr); }
     // legs
     for (const s of ['l', 'r']) {
       const l = L[s], left = s === 'l', o = left ? 24 : 27, ro = left ? 30 : 32, yaw = P[ro], pit = P[ro + 1];

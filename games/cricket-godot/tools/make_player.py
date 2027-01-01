@@ -430,8 +430,8 @@ def gloves(name,infl,tris,rolls,cuff):
         else:
             a,b,c=J(f'joint-{s}-finger-1-4'),J(f'joint-{s}-finger-2-3'),(J(f'joint-{s}-finger-1-1')+kI)/2; v=[a,b,c,(a+b)/2*.7+c*.3]; web={tuple(np.round(a,5)):{'thumb3_'+s:1},tuple(np.round(b,5)):{'index2_'+s:1},tuple(np.round(c,5)):{'hand_'+s:1}}; g.add(v,[[0,3,2],[3,1,2]],'glovetrim',lambda p:web.get(tuple(np.round(p,5)),{'hand_'+s:.4,'thumb2_'+s:.3,'index1_'+s:.3}))
         E_=J(f'joint-{s}-elbow'); ax=(E_-H)/np.linalg.norm(E_-H); rows=[]; a1=np.cross(ax,dn);a1/=np.linalg.norm(a1)
-        for tt,r in((-.012,.036),(.0,.041),(cuff*.5,.045),(cuff,.050),(cuff,.043)): rows.append([H+ax*tt+r*(math.cos(q)*a1*1.02+math.sin(q)*dn*.86) for q in np.arange(14)/14*2*math.pi])
-        v,t=grid(rows,True); g.add(v,t,'glovetrim',lambda p:{'hand_'+s:.75,'farm_'+s:.25})
+        for tt,r in((-.012,.034),(.0,.038),(cuff*.5,.041),(cuff,.044),(cuff,.038)): rows.append([H+ax*tt+r*(math.cos(q)*a1*1.02+math.sin(q)*dn*.86) for q in np.arange(14)/14*2*math.pi])
+        v,t=grid(rows,True); t=[q[::-1] for q in t]; g.add(v,t,'glovetrim',lambda p:{'hand_'+s:.75,'farm_'+s:.25})
     n=len(P); GP=np.array(g.P); _,gd=nearest(GP)
     addmod(name,np.r_[P,GP],np.r_[T,np.array(g.T)+n],np.r_[np.tile(NEU,(n,1)),np.tile(NEU,(len(GP),1))],np.r_[np.full(n,PARTS['glove']),g.pt],np.r_[w[src[:,0]],np.array(g.W)],np.concatenate([d[:,src[:,0]],gd],1))
     bpy.data.objects.remove(o)
@@ -549,7 +549,10 @@ nm=np.asarray(Image.open(ARA+'textures/outfit_male_casualsuit06_normal.jpg').con
 p_=-nm[...,0]/np.maximum(nm[...,2],.2); q_=nm[...,1]/np.maximum(nm[...,2],.2) # slopes to the right and down
 fx=np.fft.fftfreq(A)[None,:]*2*np.pi; fy=np.fft.fftfreq(A)[:,None]*2*np.pi; den=fx*fx+fy*fy; den[0,0]=1
 H=np.real(np.fft.ifft2((-1j*fx*np.fft.fft2(p_)-1j*fy*np.fft.fft2(q_))/den)); cav=sum(w*(H-blur(H,r)) for r,w in((6,.5),(18,.35),(45,.2))); log('fold height',H.std(),cav.std())
-cav=np.clip(.62+cav/cav.std()*.16,0,1); cl=np.stack([np.clip(nm[...,0]*127.5+127.5,0,255),np.clip(nm[...,1]*127.5+127.5,0,255),cav*255],-1).astype(np.uint8); save(cl,'cloth',90)
+cav=np.clip(.62+cav/cav.std()*.16,0,1); cl=np.stack([np.clip(nm[...,0]*127.5+127.5,0,255),np.clip(nm[...,1]*127.5+127.5,0,255),cav*255],-1).astype(np.uint8); 
+def soft(im,r): return np.asarray(Image.fromarray(im).filter(ImageFilter.GaussianBlur(r)))
+wk=np.zeros((A,A),np.uint8); wk[878:,:1565]=255; wk=soft(wk,3)[...,None]/255.; cl=(cl*(1-wk)+soft(cl,11)*wk).astype(np.uint8); cl[1900:,1620:]=cl[1500,1800] # cricket trousers: the folds stay, the pockets and stitching of the source go
+save(cl,'cloth',90)
 # hair strands, brows, lashes and a white shoe in one sheet; grey, coloured in the game
 bits=np.zeros((2048,2048,4),np.uint8); bits[...,:3]=110
 def sheet(f,x,y,s,flat=None,gain=.42):

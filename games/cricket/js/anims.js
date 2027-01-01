@@ -1,6 +1,7 @@
 // Hand-authored cricket animation. Clips key pose channels (see rig.js CH) in character space:
 // x = player's left, y = up, z = forward. Batters are authored right-handed facing the bowler; left-handers are mirrored by the rig.
 import { CH, NCH, REST, pose, setPose } from './rig.js';
+import { GRIP } from './grip.js';
 
 const GROUP = Object.keys(CH);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -29,7 +30,7 @@ export class Clip {
   }
 }
 export const CLIPS = {};
-const clip = (name, dur, base, keys, o) => CLIPS[name] = new Clip(name, dur, base, keys, o);
+const clip = (name, dur, base, keys, o) => { const c = CLIPS[name] = new Clip(name, dur, base, keys, o), G = GRIP[name]; for (const g in G) { const v = G[g], [o0] = CH[g]; c.tracks = c.tracks.filter(t => t.o !== o0); c.tracks.push({ o: o0, n: 3, k: v.length / 3, ts: Float32Array.from({ length: v.length / 3 }, (_, i) => i * .02), vs: Float32Array.from(v) }); } return c; };
 
 // ================================================================= base poses
 const STAND = pose({ hip: [0, .912, 0], lf: [.12, 0, .06], rf: [-.12, 0, .03], lh: [.26, .82, .10], rh: [-.26, .82, .10] });
