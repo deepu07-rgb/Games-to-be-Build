@@ -16,7 +16,7 @@ const KEY = 'pavilion-end-1'; let mem = {};
 export const store = {
   load() { try { mem = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { mem = {}; } return mem; }, get: k => mem[k], set(k, v) { if (v === undefined) delete mem[k]; else mem[k] = v; clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 60); }, flush() { try { localStorage.setItem(KEY, JSON.stringify(mem)); return true; } catch { return false; } }
 };
-export const DEFAULTS = { diff: 'Medium', assist: true, autoRun: true, quality: 'auto', replays: true, scenes: true, sfx: 90, crowd: 70, sound: true, voice: false, control: 'both', pace: 'normal', cam: 'std', reduce: false, style: 'classic', touch: 'normal', flip: false, full: true };
+export const DEFAULTS = { diff: 'Medium', assist: true, autoRun: true, quality: 'auto', replays: true, scenes: true, sfx: 90, crowd: 70, music: 60, sound: true, voice: false, control: 'both', pace: 'normal', cam: 'std', reduce: false, style: 'classic', touch: 'normal', flip: false, full: true };
 
 // ---------------------------------------------------------------- dialogs
 export function sheet(root, title, body, { close, wide, cls = '', foot } = {}) {

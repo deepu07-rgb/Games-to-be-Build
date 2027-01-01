@@ -63,6 +63,7 @@ class Actor {
     const an = this.anim, P = an.P, gait = an.mode === 'gait', m = this.rig.mirror ? -1 : 1, c = Math.cos(this.yaw), s = Math.sin(this.yaw), k = this.s, hx = this.x + (P[0] * m * c + P[2] * s) * k, hz = this.z + (P[2] * c - P[0] * m * s) * k, H = this.hw, far = !H || Math.hypot(hx - H[0], hz - H[1]) > .9 || /dive|slide|jump/i.test(an.clip.name) && !gait; this.hw = [hx, hz]; const FT = this.ft ||= [{}, {}]; let low = 0;
     for (let i = 0; i < 2; i++) {
       const o = 24 + i * 3, r = 30 + i * 2, F = FT[i], O = FT[1 - i], tx = this.x + (P[o] * m * c + P[o + 2] * s) * k, tz = this.z + (P[o + 2] * c - P[o] * m * s) * k, ty = this.yaw + m * P[r]; const down = gait ? an.ct[i] && P[o + 1] < .07 : P[o + 1] < .018; let up = 0;
+      if (gait && an.ct[i] && !F.ct && !far && this.g.onStep && this.agent) this.g.onStep(an.speed, 1 - Math.min(Math.hypot(this.x, this.z - 10.06), Math.hypot(this.x, this.z + 10.06)) / 11); F.ct = gait && an.ct[i];
       if (far || F.x === undefined) { F.x = tx; F.z = tz; F.yaw = ty; F.on = down; F.step = 0; F.ex = F.ez = F.ew = 0; continue; }
       if (F.step) { F.step += dt / F.T; const u = Math.min(1, F.step), e = ease(u); F.x = lerp(F.ax, tx, e); F.z = lerp(F.az, tz, e); F.yaw = F.aw + angd(F.aw, ty) * e; up = Math.sin(u * PI) * Math.min(.09, .03 + F.d * .16); if (u >= 1 || gait) { F.step = 0; F.on = true; } }
       else if (down) {
